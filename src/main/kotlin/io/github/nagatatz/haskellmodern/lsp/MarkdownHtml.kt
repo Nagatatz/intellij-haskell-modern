@@ -65,7 +65,8 @@ object MarkdownHtml {
     fun inline(text: String): String {
         // コード部分を退避してからエスケープ・装飾
         val codes = mutableListOf<String>()
-        var s = INLINE_CODE.replace(text) { m ->
+        val safeText = text.replace('\u0000', '�').replace('\u0001', '�')
+        var s = INLINE_CODE.replace(safeText) { m ->
             codes.add("<code>" + HtmlText.escape(m.groupValues[1]) + "</code>")
             "\u0000${codes.size - 1}\u0000"
         }
@@ -73,10 +74,12 @@ object MarkdownHtml {
         s = LINK.replace(s) { m ->
             val url = m.groupValues[2]
             val label = m.groupValues[1]
-            // file:// リンク (コンテナ内の haddock) は IDE から開けないことが多いのでテキストのみにする
+            // Only link to absolute web URLs. Preserve the label for local or invalid targets.
+            val uri = runCatching { java.net.URI(url) }.getOrNull()
+            val web = uri?.scheme?.lowercase() in setOf("http", "https") && !uri?.host.isNullOrEmpty()
             links.add(
-                if (url.startsWith("file:")) HtmlText.escape(label)
-                else "<a href=\"" + HtmlText.escape(url) + "\">" + HtmlText.escape(label) + "</a>",
+                if (web) "<a href=\"" + HtmlText.escape(url) + "\">" + HtmlText.escape(label) + "</a>"
+                else HtmlText.escape(label),
             )
             "\u0001${links.size - 1}\u0001"
         }
