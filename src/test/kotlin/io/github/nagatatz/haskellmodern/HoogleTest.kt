@@ -44,6 +44,24 @@ class HoogleTest {
     }
 
     @Test
+    fun preservesPlainTextOperatorsInNamesSignaturesAndDocs() {
+        for (operator in listOf("<$>", "<*>", "<|>", "<>", "<", "<=", "<<", "<&>")) {
+            val item = "($operator) :: a -> b"
+            val docs = "x $operator y when a < b && b > c"
+            val result = HoogleJsonParser.parse("""[{"item":"$item","docs":"$docs"}]""").single()
+            assertEquals(item, result.item)
+            assertEquals("($operator)", result.name)
+            assertEquals(docs, result.docs)
+        }
+    }
+
+    @Test
+    fun stripsLegacyMarkupButPreservesOperatorsAndUnknownTags() {
+        val html = """<span class=name><s12>(<$>)</s12></span> :: a -&gt; b<br/><a href="x"><code>&lt;*&gt;</code></a> <type>"""
+        assertEquals("(<$>) :: a -> b\n<*> <type>", HtmlText.toPlain(html))
+    }
+
+    @Test
     fun emptyAndGarbage() {
         assertEquals(0, HoogleJsonParser.parse("").size)
         assertEquals(0, HoogleJsonParser.parse("[]").size)

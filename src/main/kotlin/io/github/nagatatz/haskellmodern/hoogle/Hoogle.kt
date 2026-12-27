@@ -82,13 +82,18 @@ object HoogleJsonParser {
 
 /** Hoogle が返す HTML 断片 (format=text 非対応の古いサーバ向け) をプレーンテキストにする。 */
 object HtmlText {
-    private val TAG = Regex("<[^>]+>")
+    // format=text の演算子 (<$>, <*>, <|> など) を残し、旧サーバの装飾タグだけを除去する。
+    private val TAG = Regex(
+        """</?(a|b|br|code|em|i|li|ol|p|pre|s\d+|span|strong|tt|u|ul)""" +
+            """(?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>]+))*\s*/?>""",
+        RegexOption.IGNORE_CASE,
+    )
     private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);")
     private val NAMED = mapOf("lt" to "<", "gt" to ">", "amp" to "&", "quot" to "\"", "apos" to "'", "nbsp" to " ")
 
     fun toPlain(html: String): String {
         if (html.indexOf('<') < 0 && html.indexOf('&') < 0) return html
-        val noTags = html.replace(Regex("<br\\s*/?>"), "\n").replace(TAG, "")
+        val noTags = TAG.replace(html) { if (it.groupValues[1].equals("br", ignoreCase = true)) "\n" else "" }
         return ENTITY.replace(noTags) { m ->
             val e = m.groupValues[1]
             when {
