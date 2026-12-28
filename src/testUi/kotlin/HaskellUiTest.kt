@@ -24,7 +24,7 @@ class HaskellUiTest {
         val source = "module Main where\n"
         Files.writeString(project.resolve("Main.hs"), source)
         Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: [-i.]\n")
-        Files.writeString(project.resolve("Lib.hs"), "module Lib where\nanswer :: Int\nanswer = 42\n")
+        Files.writeString(project.resolve("Lib.hs"), "module Lib where\nanswer :: Int\nanswer = 42\nhaskellModernSymbol :: Int\nhaskellModernSymbol = 17\n")
         val version = checkNotNull(System.getProperty("ide.test.version"))
         val plugin = Path.of(checkNotNull(System.getProperty("path.to.build.plugin")))
         val context = Starter.newContext(
@@ -93,6 +93,26 @@ class HaskellUiTest {
                     structureToolWindow().waitAndGetStructureTree(target) { it.text.contains(target) }.collectExpandedPathsAsStrings()
                 }.onFailure { println("CHECK structure error " + it.javaClass.simpleName) }.getOrNull()
                 println("CHECK Structure paths $paths")
+            }
+            openFile("Main.hs")
+            Thread.sleep(1500)
+            ideFrame {
+                codeEditor {
+                    check(text.startsWith("module Main where"))
+                    click()
+                    invokeAction("GotoSymbol", false, component)
+                }
+                Thread.sleep(2000)
+                keyboard { typeText("haskellModernSymbol") }
+                Thread.sleep(4500)
+                keyboard { enter() }
+                Thread.sleep(3500)
+                codeEditor {
+                    val module = text.lines().first()
+                    println("CHECK Navigate Symbol from Main.hs -> $module at line " + getCaretLine())
+                    check(module == "module Lib where")
+                    check(getCaretLine() in 3..5)
+                }
             }
             check(diagnosed && navigated) { "HLS diagnosis=$diagnosed navigation=$navigated" }
         }
