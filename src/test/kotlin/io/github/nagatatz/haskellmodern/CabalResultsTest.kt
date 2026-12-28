@@ -92,6 +92,19 @@ class CabalResultsTest {
         }
     }
 
+    @Test fun locatedFailureOwnsItsDetails() {
+        for (name in listOf("numbers", "numbers: OK", "numbers: FAIL")) {
+            for (detail in listOf("actual: OK", "inner: FAIL", "expected: SKIP", "log: PENDING")) {
+                val log = suite("$name\n  broken: FAIL\n    Unit.hs:5:\n    $detail\n1 out of 1 tests failed (0.00s)")
+                val tests = CabalResults.parse(log)
+                assertEquals(log, listOf("broken"), tests.map { it.name })
+                assertEquals(log, listOf("unit", name), tests.single().path)
+                assertEquals(log, Outcome.FAIL, tests.single().outcome)
+                assertEquals(log, "Unit.hs:5:1:", tests.single().location)
+            }
+        }
+    }
+
     @Test fun exhaustiveTwoGroups() {
         // Both outputs, every outcome pair and either a common parent or a sibling group.
         for (hspec in listOf(false, true)) for (same in listOf(false, true)) {
