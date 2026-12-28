@@ -16,7 +16,7 @@ class RealIndexTest : BasePlatformTestCase() {
         val index = HackageIndex.read(Files.newInputStream(Path.of(System.getenv("HACKAGE_INDEX"))))
         val pkg = index.search("spl").first { it.name == "split" }
         println("CHECK entries=${index.size} package=${pkg.dependency}")
-        assertTrue(index.size > 20000)
+        assertEquals("index package count", System.getenv("EXPECTED_NAMES").toInt(), index.size)
         val parent = Files.createTempDirectory("source test")
         val keep = Files.writeString(parent.resolve("keep.hs"), "keep")
         val download = SourceDownload.prepare(parent, pkg)

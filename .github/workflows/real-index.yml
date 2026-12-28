@@ -22,6 +22,8 @@ jobs:
           export HACKAGE_INDEX="$(find "$HOME/.cache/cabal" "$HOME/.cabal" -name 01-index.tar -print -quit 2>/dev/null || true)"
           export TEST_CABAL="$(command -v cabal)"
           ls -l "$HACKAGE_INDEX"
+          export EXPECTED_NAMES="$(tar -tf "$HACKAGE_INDEX" | awk -F/ 'NF==3 && $3 == $1 ".cabal" {print $1}' | LC_ALL=C sort -u | wc -l)"
+          echo "$EXPECTED_NAMES distinct package names"
           ./gradlew --no-daemon --max-workers=2 test --tests '*RealIndexTest'
       - if: always()
-        run: grep -E 'CHECK |<failure' build/test-results/test/*RealIndexTest.xml | cut -c1-300
+        run: grep -E 'CHECK |<failure|Exception|Caused by|at io.github.nagatatz.haskellmodern.RealIndex' build/test-results/test/*RealIndexTest.xml | cut -c1-300
