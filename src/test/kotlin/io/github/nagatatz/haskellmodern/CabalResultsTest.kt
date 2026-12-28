@@ -74,6 +74,37 @@ class CabalResultsTest {
         assertEquals(listOf("unit", "Failures:"), CabalResults.parse(hspec).single().path)
     }
 
+    @Test fun groupsEndingInResultMarkers() {
+        for (hspec in listOf(true, false)) {
+            val markers = if (hspec) listOf(" [✔]", " [✘]", " [‐]") else listOf(": OK", ": FAIL", ": PENDING")
+            for (suffix in markers) for (depth in 1..3) {
+                val groups = List(depth) { "parse-$it$suffix" }
+                val output = buildString {
+                    groups.forEachIndexed { i, label -> appendLine("  ".repeat(i) + label) }
+                    appendLine("  ".repeat(depth) + "works" + markers.first())
+                    append(if (hspec) "Finished in 0.1 seconds\n1 example, 0 failures" else "All 1 tests passed (0.00s)")
+                }
+                val tests = CabalResults.parse(suite(output).replace("Test suite unit: FAIL", "Test suite unit: PASS"))
+                assertEquals(output, listOf("works"), tests.map { it.name })
+                assertEquals(output, listOf("unit") + groups, tests.single().path)
+                assertEquals(output, Outcome.PASS, tests.single().outcome)
+            }
+        }
+    }
+
+    @Test fun locatedFailureOwnsItsDetails() {
+        for (name in listOf("numbers", "numbers: OK", "numbers: FAIL")) {
+            for (detail in listOf("actual: OK", "inner: FAIL", "expected: SKIP", "log: PENDING")) {
+                val log = suite("$name\n  broken: FAIL\n    Unit.hs:5:\n    $detail\n1 out of 1 tests failed (0.00s)")
+                val tests = CabalResults.parse(log)
+                assertEquals(log, listOf("broken"), tests.map { it.name })
+                assertEquals(log, listOf("unit", name), tests.single().path)
+                assertEquals(log, Outcome.FAIL, tests.single().outcome)
+                assertEquals(log, "Unit.hs:5:1:", tests.single().location)
+            }
+        }
+    }
+
     @Test fun exhaustiveTwoGroups() {
         // Both outputs, every outcome pair and either a common parent or a sibling group.
         for (hspec in listOf(false, true)) for (same in listOf(false, true)) {
