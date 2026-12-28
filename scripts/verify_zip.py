@@ -14,6 +14,8 @@ DESCRIPTOR = "META-INF/plugin.xml"
 PROVIDER = f"{PLUGIN_ID}.lsp.HlsIntegrationProvider"
 ENTRY = PROVIDER.replace(".", "/") + ".class"
 INTERFACE = "com.intellij.platform.lsp.api.LspIntegrationProvider"
+CLASSES = Path(__file__).resolve().parents[1] / "build/instrumented/instrumentCode"
+HLS_CLASSES = {"HlsIntegrationProvider", "HlsClientDescriptor", "HlsLocator", "HlsConfig"}
 
 
 def check_archive(archive):
@@ -38,7 +40,25 @@ def check_provider(data):
         raise ValueError("Missing or invalid HLS provider implementation")
 
 
-def verify(directory, version):
+def check_classes(jar, compiled):
+    # Also validate non-extension classes, e.g. HlsClientDescriptor and its helpers.
+    names = {name for name in jar.namelist() if name.endswith(".class")}
+    for cls in HLS_CLASSES:
+        entry = ENTRY.replace("HlsIntegrationProvider", cls)
+        if entry not in names:
+            raise ValueError(f"Missing HLS class: {entry}")
+    # A fresh CI build supplies the exact instrumented bytes. An installed release
+    # downloaded later is checked against that build's published SHA-256 instead.
+    if compiled is not None:
+        expected = {file.relative_to(compiled).as_posix() for file in compiled.rglob("*.class")}
+        if not expected or expected != names:
+            raise ValueError(f"Class inventory differs from Gradle output: {sorted(expected ^ names)}")
+        for name in expected:
+            if jar.read(name) != (compiled / name).read_bytes():
+                raise ValueError(f"Class differs from Gradle output: {name}")
+
+
+def verify(directory, version, *, compiled=CLASSES):
     archive = directory / f"{NAME}-{version}.zip"
     if list(directory.glob("*.zip")) != [archive]:
         raise ValueError(f"Expected exactly {archive}. Clean stale distributions first.")
@@ -56,17 +76,18 @@ def verify(directory, version):
                         for value in node.attrib.values():
                             if value.startswith(PLUGIN_ID + ".") and value.replace(".", "/") + ".class" not in jar.namelist():
                                 raise ValueError(f"Missing registered class: {value}")
-                    descriptors.append((descriptor, jar.read(ENTRY)))
+                    check_provider(jar.read(ENTRY))
+                    check_classes(jar, compiled)
+                    descriptors.append(descriptor)
     if len(descriptors) != 1:
         raise ValueError("Expected one plugin descriptor")
-    plugin, provider = descriptors[0]
+    plugin = descriptors[0]
     if (plugin.tag != "idea-plugin" or plugin.findtext("id") != PLUGIN_ID
             or plugin.findtext("version") != version):
         raise ValueError("Unexpected plugin ID or version")
     registration = plugin.findall("./extensions[@defaultExtensionNs='com.intellij.platform.lsp']/integrationProvider")
     if [node.get("implementation") for node in registration] != [PROVIDER]:
         raise ValueError("Missing or invalid HLS provider registration")
-    check_provider(provider)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     checksum = f"{digest}  {archive.name}\n"
     archive.with_suffix(".zip.sha256").write_text(checksum, encoding="ascii")
