@@ -46,7 +46,9 @@ python3 -B scripts/verify_zip.py
 
 ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。配布 JAR の全クラス名・内容を Gradle の instrumentCode 出力と照合し、JDK の javap でクラスを読み取り、IDE への登録、LSP インターフェース、fileOpened の引数とクライアント起動の呼び出しも検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
 
-[Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。IDE 実機での動作、署名、Marketplace 公開は別途確認します。
+[Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。署名と Marketplace 公開は別途確認します。
+
+同じ CI の `ui` ジョブは Linux の Xvfb 上で Starter からビルドした ZIP を IDEA にインストールし、Driver で Haskell 設定画面を開き、サンプルの `Main.hs` を編集して読み戻し、IDE を停止します。`ui-<commit SHA>` の `build/test-results/testUi/TEST-HaskellUiTest.xml` に各段階の記録があります。Linux で再現するには `xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi` を使います。この検査は HLS との通信や WSL・Dev Container 接続を対象に含みません。
 
 ### メンテナー向けの配布手順
 
