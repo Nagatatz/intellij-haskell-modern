@@ -19,7 +19,11 @@ version=$(awk '$1 == "version" && $2 == "=" {print $3}' gradle.properties)
 tag="v$version"
 archive="intellij-haskell-modern-$version.zip"
 notes="docs/releases/$tag.md"
-test -s "$notes"
+grep -Fxq "## Haskell Modern $version" "$notes"
+grep -Fq "$archive" "$notes"
+grep -Fq "/releases/tag/$tag)" README.md
+grep -Fq "$archive" README.md
+grep -Fq "## [$version] - " CHANGELOG.md
 run=$(gh api "repos/$repo/actions/workflows/verify.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1" \
   --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
 [[ $run =~ ^[0-9]+$ ]] || { echo 'No successful main verification for this SHA.' >&2; exit 1; }

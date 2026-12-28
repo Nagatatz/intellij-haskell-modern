@@ -11,7 +11,9 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 
 - Haskell and Cabal file types with syntax highlighting, commenting and brace matching
 - Haskell Language Server via the built-in IntelliJ LSP client: diagnostics, completion, navigation, rename, formatting (ormolu / fourmolu / stylish-haskell, cabal-gild / cabal-fmt), hlint code actions
-- Works with local, WSL and Dev Container projects; HLS is detected from PATH or ghcup
+- HLS detection via PATH or ghcup. WSL and Dev Container paths still need end-to-end testing.
+- Cabal run configurations, GHC error links, interactive REPL actions and toolchain diagnostics
+- Cabal and pragma completion, plus Haskell live templates
 - Hoogle tool window and *Search Hoogle* action (Alt+Shift+H) using the Hoogle JSON API, a custom Hoogle server, or a local `hoogle` CLI
 - Quick Documentation from HLS, falling back to Hoogle with Hackage links when HLS has no docs
 <!-- Plugin description end -->
@@ -26,7 +28,7 @@ Settings → Languages & Frameworks → Haskell で CLI を選び、必要なら
 
 ## 編集支援と診断
 
-- `.cabal` ではパッケージ直下とインデントしたコンポーネント内、`cabal.project` と `cabal.project.local` ではプロジェクト用のフィールド名を補完します。例として `library` の次の行で `  build-dep` に続けて基本補完を実行すると `build-depends: ` を入力できます。
+- `.cabal` ではパッケージ直下、コンポーネント、`flag`、`custom-setup` などのセクションに応じてフィールドを補完します。`library` の次の行で `  build-dep` に続けて基本補完を実行すると `build-depends: ` を入力できます。`cabal.project` と `cabal.project.local` でもプロジェクト用の候補を表示します。インデントを使う通常の記法を対象とし、波括弧形式や全フィールドの網羅には対応していません。
 - Haskell の `{-# LANGUAGE ... #-}`、`{-# OPTIONS_GHC ... #-}` でよく使う拡張とオプションを基本補完できます。候補はプラグイン同梱の一覧で、使用中の GHC の対応状況は別途確認してください。
 - Haskell ソースで `hsmod`、`hsinst`、`hslang` と入力して Tab キーを押すと、モジュール宣言、インスタンス宣言、LANGUAGE プラグマのひな形を展開できます。
 - 信頼済みプロジェクトで Tools → Check Haskell Toolchain を実行すると GHC、Cabal、HLS のパスとバージョンが表示されます。HLS が `haskell-language-server-wrapper` の場合は `--probe-tools` も実行します。各コマンドは10秒でタイムアウトします。診断結果を共有する前にローカルのパスなどを確認してください。

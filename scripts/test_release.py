@@ -14,7 +14,7 @@ git() {
   case "$*" in
     'rev-parse --show-toplevel') pwd ;;
     'rev-parse HEAD') echo "$HEAD_SHA" ;;
-    'status --porcelain') : ;;
+    'status --porcelain') echo "$CHANGES" ;;
     *) exit 50 ;;
   esac
 }
@@ -22,7 +22,7 @@ gh() {
   echo "$*" >> "$FIXTURE/log"
   case "$1 $2" in
     'api '*/commits/main) echo "$REMOTE_SHA" ;;
-    'api '*/commits/v*) echo "$HEAD_SHA" ;;
+    'api '*/commits/v*) echo "$TAG_SHA" ;;
     'api '*/actions/workflows/*) echo "$RUN" ;;
     'api '*/git/matching-refs/*) echo "$EXISTING_TAG" ;;
     'run download')
@@ -35,6 +35,7 @@ gh() {
     'release download')
       mkdir "$7"
       cp "$FIXTURE/"*.zip* "$7/"
+      if [[ $CORRUPT == yes ]]; then echo extra >> "$7/"*.zip; fi
       ;;
     *) exit 53 ;;
   esac
@@ -61,13 +62,15 @@ class ReleaseTest(unittest.TestCase):
             shutil.copy(ROOT / "scripts" / script, self.project / "scripts")
         (self.project / "gradle.properties").write_text("version = 0.1.0\n")
         (self.project / "docs/releases").mkdir(parents=True)
-        (self.project / "docs/releases/v0.1.0.md").write_text("Test release")
+        (self.project / "docs/releases/v0.1.0.md").write_text(f"## Haskell Modern 0.1.0\n{fixture.archive.name}")
+        (self.project / "README.md").write_text(f"[preview](/releases/tag/v0.1.0)\n{fixture.archive.name}")
+        (self.project / "CHANGELOG.md").write_text("## [0.1.0] - 2026-12-28\n")
 
     def invoke(self, *args, **changes):
         log = self.directory / "log"
         log.write_text("")
         env = dict(os.environ, FIXTURE=str(self.directory), HEAD_SHA="a" * 40,
-                   REMOTE_SHA="a" * 40, RUN="123", EXISTING_TAG="")
+                   REMOTE_SHA="a" * 40, TAG_SHA="a" * 40, RUN="123", EXISTING_TAG="", CHANGES="", CORRUPT="no")
         env.update(changes)
         result = subprocess.run(["bash", "-c", FAKES, "test", *args], env=env, cwd=self.project,
                                 text=True, capture_output=True)
@@ -83,7 +86,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("release download", calls)
 
     def test_no_publication_for_failed_or_stale_inputs(self):
-        for changes in ({"REMOTE_SHA": "b" * 40}, {"RUN": ""}, {"EXISTING_TAG": "refs/tags/v0.1.0"}):
+        for changes in ({"REMOTE_SHA": "b" * 40}, {"RUN": ""}, {"EXISTING_TAG": "refs/tags/v0.1.0"},
+                        {"CHANGES": " M README.md"}):
             with self.subTest(changes=changes):
                 result, calls = self.invoke("--publish", **changes)
                 self.assertNotEqual(0, result.returncode)
@@ -92,3 +96,21 @@ class ReleaseTest(unittest.TestCase):
         result, calls = self.invoke("--publish")
         self.assertNotEqual(0, result.returncode)
         self.assertNotIn("release create", calls)
+
+    def test_stale_release_documentation_blocks_publication(self):
+        for file in ("README.md", "CHANGELOG.md", "docs/releases/v0.1.0.md"):
+            path = self.project / file
+            original = path.read_text()
+            with self.subTest(file=file):
+                path.write_text(original.replace("0.1.0", "0.0.1"))
+                result, calls = self.invoke("--publish")
+                self.assertNotEqual(0, result.returncode)
+                self.assertNotIn("release create", calls)
+                path.write_text(original)
+
+    def test_recheck_published_tag_and_artifacts(self):
+        for changes in ({"TAG_SHA": "b" * 40}, {"CORRUPT": "yes"}):
+            with self.subTest(changes=changes):
+                result, calls = self.invoke("--publish", **changes)
+                self.assertIn("release create", calls)
+                self.assertNotEqual(0, result.returncode)
