@@ -2,9 +2,9 @@
 
 ## GitHub Release からのインストール
 
-[0.1.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.1.0) の `intellij-haskell-modern-0.1.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
+[0.2.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.2.0) の `intellij-haskell-modern-0.2.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.2.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
 
-署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.1.0.md) を参照してください。
+署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.2.0.md) を参照してください。
 
 <!-- Plugin description -->
 Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Haskell plugin and rebuilt on today's tooling:
@@ -33,6 +33,18 @@ Settings → Languages & Frameworks → Haskell で CLI を選び、必要なら
 - Haskell ソースで `hsmod`、`hsinst`、`hslang` と入力して Tab キーを押すと、モジュール宣言、インスタンス宣言、LANGUAGE プラグマのひな形を展開できます。
 - 信頼済みプロジェクトで Tools → Check Haskell Toolchain を実行すると GHC、Cabal、HLS のパスとバージョンが表示されます。HLS が `haskell-language-server-wrapper` の場合は `--probe-tools` も実行します。各コマンドは10秒でタイムアウトします。診断結果を共有する前にローカルのパスなどを確認してください。
 
+## ローカルの Hackage 索引と依存追加
+
+1. Tools → **Load Local Hackage Index** で、Cabal のキャッシュにある `hackage.haskell.org/01-index.tar` または `00-index.tar` を選びます。必要なら事前に端末で `cabal update` を実行します。読み込みと検索に通信は不要です。プロジェクトを閉じた後や更新時は選び直します。
+2. `.cabal` の `build-depends: base, aes` などで基本補完を実行すると、前方一致するパッケージ名と索引内の最新版が表示されます。
+3. コンポーネントの見出しか本文にカーソルを置き、Tools → **Add Hackage Dependency** で名前の先頭を入力します。候補は先頭100件です。選択すると `text >= 2.1.2 && < 2.2` のような範囲を直接の `build-depends` に挿入します。Undo で戻せます。最新版がプロジェクトの依存制約や GHC に合うかは Cabal で確認してください。
+
+空行やコメント行からは追加できません。空白インデントを対象とし、タブや波括弧を含むファイル、共有の `common` とそれを import したコンポーネント、同じ依存が条件節を含めて存在する場合などは自動追加を行いません。
+
+### 外部ライブラリのソースを開く
+
+HLS が依存の定義を解決できる場合は、通常の定義移動を使います。ローカルの信頼済みプロジェクトでソースを別途取得する場合は、索引を読み込んで Tools → **Download Hackage Sources** を選び、パッケージと保存先を指定してください。索引の最新版を `cabal get` で取得し、新しい `hackage-…` フォルダから開くファイルを選べます。ネットワークを使用する場合があります。取得先は毎回作成し、中断・失敗した場合も削除しません。プロジェクトの依存設定や HLS の索引は変更しません。
+
 ## ビルドと配布物の検査
 
 JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポジトリのルートで実行してください。
@@ -41,7 +53,7 @@ JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポ�
 ./gradlew --no-daemon --max-workers=2 test buildPlugin verifyPlugin
 python3 -B -m unittest discover -s scripts
 python3 -B scripts/verify_zip.py
-(cd build/distributions && sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256)
+(cd build/distributions && sha256sum -c intellij-haskell-modern-0.2.0.zip.sha256)
 ```
 
 ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。配布 JAR の全クラス名・内容を Gradle の instrumentCode 出力と照合し、JDK の javap でクラスを読み取り、IDE への登録、LSP インターフェース、fileOpened の引数とクライアント起動の呼び出しも検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。

@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- Cabal test results for hspec and tasty with a tree, source positions and a separate console
+- Project GHC and HLS compatibility checks in Check Haskell Toolchain
+- Offline Hackage index search and completion, dependency insertion with Undo, and source downloads with cabal get
+- An IntelliJ IDEA smoke test that installs the distribution, opens Haskell settings and edits a Haskell file
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
