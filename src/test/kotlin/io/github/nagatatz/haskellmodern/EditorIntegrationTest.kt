@@ -26,7 +26,10 @@ class EditorIntegrationTest : BasePlatformTestCase() {
     }
 
     fun testCabalCompletion() {
+        complete("demo.cabal", "synops<caret>", "synopsis: ", "synopsis: ")
         complete("demo.cabal", "library\n  build-dep<caret>", "build-depends: ", "library\n  build-depends: ")
+        complete("demo.cabal", "flag demo\n  manu<caret>", "manual: ", "flag demo\n  manual: ")
+        complete("demo.cabal", "custom-setup\n  setup-dep<caret>", "setup-depends: ", "custom-setup\n  setup-depends: ")
         complete("cabal.project", "packag<caret>", "packages: ", "packages: ")
     }
 
@@ -38,6 +41,14 @@ class EditorIntegrationTest : BasePlatformTestCase() {
             assertFalse(text, myFixture.editor.document.text.contains("$field: "))
             myFixture.lookup?.hideLookup(true)
         }
+        for (section in listOf("flag demo", "custom-setup", "source-repository head", "unknown")) {
+            absent("demo.cabal", "$section\n  build-dep<caret>", "build-depends")
+        }
+        absent("demo.cabal", "library\n  main-i<caret>", "main-is")
+        absent("demo.cabal", "executable demo\n  exposed-mod<caret>", "exposed-modules")
+        absent("cabal.project", "source-repository-package\n  packag<caret>", "packages")
+        absent("demo.cabal", "library\n  build-depends:\n    ghc-opt<caret>", "ghc-options")
+        absent("demo.cabal", "description:\n  library for parsing\n  ghc-opt<caret>", "ghc-options")
         absent("demo.cabal", "library\n  build-depends:\n    type<caret>", "type")
         absent("demo.cabal", "library\n  build-depends: base,\n    -- comment\n\n    type<caret>", "type")
         absent("demo.cabal", "description:\n  library for parsing\n  type<caret>", "type")

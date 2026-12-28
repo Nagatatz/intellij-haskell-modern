@@ -16,7 +16,7 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 
 ## 編集支援と診断
 
-- `.cabal` ではパッケージ直下とインデントしたコンポーネント内、`cabal.project` と `cabal.project.local` ではプロジェクト用のフィールド名を補完します。例として `library` の次の行で `  build-dep` に続けて基本補完を実行すると `build-depends: ` を入力できます。
+- `.cabal` ではパッケージ直下、コンポーネント、`flag`、`custom-setup` などのセクションに応じてフィールドを補完します。`library` の次の行で `  build-dep` に続けて基本補完を実行すると `build-depends: ` を入力できます。`cabal.project` と `cabal.project.local` でもプロジェクト用の候補を表示します。インデントを使う通常の記法を対象とし、波括弧形式や全フィールドの網羅には対応していません。
 - Haskell の `{-# LANGUAGE ... #-}`、`{-# OPTIONS_GHC ... #-}` でよく使う拡張とオプションを基本補完できます。候補はプラグイン同梱の一覧で、使用中の GHC の対応状況は別途確認してください。
 - Haskell ソースで `hsmod`、`hsinst`、`hslang` と入力して Tab キーを押すと、モジュール宣言、インスタンス宣言、LANGUAGE プラグマのひな形を展開できます。
 - 信頼済みプロジェクトで Tools → Check Haskell Toolchain を実行すると GHC、Cabal、HLS のパスとバージョンが表示されます。HLS が `haskell-language-server-wrapper` の場合は `--probe-tools` も実行します。各コマンドは10秒でタイムアウトします。診断結果を共有する前にローカルのパスなどを確認してください。

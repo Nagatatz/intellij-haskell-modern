@@ -14,7 +14,7 @@ class EditorSupportTest {
     @Test fun cabalFieldBoundaries() {
         assertTrue("packages: " in Suggestions.cabal("cabal.project.local", "pack", "")!!.items)
         assertTrue("license: " in Suggestions.cabal("demo.cabal", "lic", "")!!.items)
-        assertTrue("build-depends: " in Suggestions.cabal("demo.cabal", "  build-de", "")!!.items)
+        assertTrue("build-depends: " in Suggestions.cabal("demo.cabal", "  build-de", "", "library")!!.items)
         assertNull(Suggestions.cabal("cabal.project.freeze", "", ""))
         assertNull(Suggestions.cabal("demo.cabal", "name", ": sample"))
         val seed = 13026
