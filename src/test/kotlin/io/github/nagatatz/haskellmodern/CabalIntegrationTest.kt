@@ -9,7 +9,10 @@ import io.github.nagatatz.haskellmodern.run.CabalCommand
 import io.github.nagatatz.haskellmodern.run.CabalRepl
 import io.github.nagatatz.haskellmodern.run.CabalRunConfiguration
 import io.github.nagatatz.haskellmodern.run.CabalRunType
+import com.intellij.util.execution.ParametersListUtil
 import org.jdom.Element
+import java.nio.file.Path
+import kotlin.random.Random
 
 class CabalIntegrationTest : BasePlatformTestCase() {
     fun testConfigurationRoundTrip() {
@@ -30,6 +33,30 @@ class CabalIntegrationTest : BasePlatformTestCase() {
             assertEquals(config.command, restored.command)
             assertEquals(config.target, restored.target)
             assertEquals(config.arguments, restored.arguments)
+        }
+    }
+
+    fun testLaunchProperties() {
+        val type = ConfigurationTypeUtil.findConfigurationType(CabalRunType::class.java)
+        val config = type.configurationFactories.single().createTemplateConfiguration(project) as CabalRunConfiguration
+        val seed = 12126
+        val random = Random(seed)
+        for (operation in CabalCommand.entries) {
+            repeat(100) { iteration ->
+                val id = random.nextInt(100_000)
+                val root = Path.of("cabal project $id", "pkg $iteration").toAbsolutePath()
+                val exe = root.resolve("tool chain/cabal")
+                val params = listOf("--", "space $id", "literal \"quote $id\"", "x;$iteration", "αβ")
+                config.command = operation
+                config.target = if (iteration % 2 == 0) "exe:demo$id" else ""
+                config.arguments = ParametersListUtil.join(params)
+                val expected = listOf(operation.name.lowercase()) + listOf(config.target).filter { it.isNotBlank() } + params
+                val line = config.createCommandLine(exe, root)
+                val trace = "seed=$seed command=$operation iteration=$iteration"
+                assertEquals(trace, exe.toString(), line.exePath)
+                assertEquals(trace, root, line.workingDirectory)
+                assertEquals(trace, expected, line.parametersList.list)
+            }
         }
     }
 
