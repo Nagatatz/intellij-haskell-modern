@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Added
 
 - Haskell (`.hs`, `.hs-boot`, `.hsig`, `.hsc`) and Cabal file types with lexer-based highlighting, commenter and brace matching
@@ -11,3 +13,7 @@
 - Settings: HLS path, extra arguments, formatter, cabal formatter, hlint, semantic tokens, extra HLS JSON
 - Hoogle tool window and *Search Hoogle* action (Alt+Shift+H), HTTP API or `hoogle` CLI
 - Quick Documentation from HLS hover with Hoogle / Hackage fallback
+- Cabal build, run, test, bench and REPL configurations, compiler links and editor actions for GHCi
+- Cabal fields, LANGUAGE and OPTIONS_GHC completion, Haskell live templates and on-demand toolchain diagnostics
+- Inlay hint, code lens and eval settings and an explicit local Hoogle index update
+- GitHub Actions checks, including a verified ZIP and SHA-256 checksum for manual installation
