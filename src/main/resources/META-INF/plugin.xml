@@ -41,6 +41,8 @@
         <lang.syntaxHighlighterFactory language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalSyntaxHighlighterFactory"/>
         <lang.commenter language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalCommenter"/>
 
+        <configurationType implementation="io.github.nagatatz.haskellmodern.run.CabalRunType"/>
+
         <!-- Settings -->
         <applicationConfigurable parentId="language" id="haskell.modern.settings" displayName="Haskell"
                                  instance="io.github.nagatatz.haskellmodern.settings.HaskellSettingsConfigurable"/>
@@ -76,5 +78,14 @@
         <action id="Haskell.RestartHls" class="io.github.nagatatz.haskellmodern.lsp.RestartHlsAction">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
+        <group id="Haskell.Repl" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <action id="Haskell.StartRepl" class="io.github.nagatatz.haskellmodern.run.StartReplAction"/>
+            <action id="Haskell.SendSelection" class="io.github.nagatatz.haskellmodern.run.SendSelectionAction"/>
+            <action id="Haskell.LoadFile" class="io.github.nagatatz.haskellmodern.run.LoadFileAction"/>
+            <action id="Haskell.Type" class="io.github.nagatatz.haskellmodern.run.TypeAction"/>
+            <action id="Haskell.Info" class="io.github.nagatatz.haskellmodern.run.InfoAction"/>
+        </group>
     </actions>
 </idea-plugin>
