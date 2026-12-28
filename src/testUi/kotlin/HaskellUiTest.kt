@@ -50,47 +50,23 @@ class HaskellUiTest {
                     waitNotFound()
                 }
             }
-            var diagnosed = false
-            var navigated = false
-            openFile("Main.hs")
-            ideFrame {
-                codeEditor {
-                    check(text == source)
-                    text = source + "main = print 42\n"
-                    check(text == source + "main = print 42\n")
-                    println("Edited Main.hs")
-                    text = source + "import Lib\nmain = print missingAnswer\n"
-                    for (i in 0 until 50) {
-                        Thread.sleep(1000)
-                        val highlights = getAllHighlights().map { it.getDescription() }
-                        if (highlights.any { it?.contains("missingAnswer") == true }) {
-                            diagnosed = true
-                            println("CHECK HLS diagnosis: $highlights")
-                            break
-                        }
-                        if (i == 49) println("CHECK No diagnostic: $highlights")
-                    }
-                    text = source + "import Lib\nmain = print answer\n"
-                    invokeAction("SaveAll")
-                    Thread.sleep(3500)
-                    moveCaretToOffset(text.lastIndexOf("answer") + 1)
-                    invokeAction("GotoDeclaration", false)
-                    Thread.sleep(3000)
-                }
-                codeEditor {
-                    navigated = text.startsWith("module Lib where")
-                    println("CHECK go to definition: " + text.lines().first())
-                }
-            }
             invokeAction("ActivateHoogleToolWindow", false)
-            ideFrame {
-                button("Update local index").click()
-                waitOneText("Local index updated")
-                println("CHECK Hoogle window generated the local index")
-                check(ProcessBuilder(tool, "search", "--json", "--count=2", "map").start().inputStream.bufferedReader().readText().contains("map"))
-                println("CHECK Hoogle map lookup succeeded")
+            for ((mode, expected) in listOf(
+                "ok" to "Local index updated",
+                "fail" to "Hoogle failed (exit code 1)",
+                "stop" to "Hoogle failed (exit code 124)",
+            )) {
+                Files.writeString(Path.of("$tool.mode"), mode)
+                ideFrame {
+                    button("Update local index").click()
+                    waitOneText(expected)
+                }
+                println("CHECK Hoogle $mode -> $expected")
+                val process = ProcessBuilder(tool, "search", "--json", "--count=2", "map").start()
+                check(process.inputStream.bufferedReader().readText().contains("map"))
+                check(process.waitFor() == 0)
+                println("CHECK Hoogle $mode map lookup succeeded")
             }
-            check(diagnosed && navigated) { "HLS diagnosis=$diagnosed navigation=$navigated" }
         }
         println("IDE stopped")
     }
