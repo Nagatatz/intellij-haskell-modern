@@ -81,7 +81,9 @@ internal object CabalResults {
             val pending = summary != null && deeper && next.trimStart().startsWith("# PENDING:")
             // A group label may itself end in a status. Look for a child result before treating
             // the indented block as diagnostics (tasty) or a pending reason (Hspec).
-            val group = deeper && !pending && (match == null || summary != null ||
+            // In tasty-hunit the source position introduces an opaque failure message.
+            val locatedFailure = summary == null && deeper && match?.groupValues?.get(2) == "FAIL" && location(next) != null
+            val group = deeper && !pending && !locatedFailure && (match == null || summary != null ||
                 lines.subList(i + 1, lines.size).asSequence().takeWhile { it.length - it.trimStart().length > indent }
                     .any { tasty.matches(it.trimStart()) })
             if (group) {
