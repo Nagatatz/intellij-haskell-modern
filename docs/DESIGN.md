@@ -192,7 +192,7 @@ Plugin Verifier の警告（互換性問題ではない）を IDE 更新ごと�
 ---
 
 ## 7. 既知のリスク・未検証事項
-- **IDE 実機での UI テストは未実施**（ヘッドレステストと Plugin Verifier のみ）
+- **IDE 実機の UI テスト**は Linux の CI で ZIP 導入、設定画面、Haskell ファイル編集、終了を確認。HLS との通信と別ホストの検証は残る
 - **Dev Container / WSL での Eel パス変換**は実機未検証
 - **hover の上書き**：内蔵 `LspDocumentationTargetProvider` より先に本プラグインのプロバイダが選ばれる想定（`order="first"`）だが、実 IDE での優先順位は未確認
 - **Hoogle CLI モード**は hoogle 実行環境でのテスト未実施

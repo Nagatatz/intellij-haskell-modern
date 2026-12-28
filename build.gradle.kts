@@ -21,6 +21,7 @@ kotlin {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testUiRuntimeOnly("junit:junit:4.13.2")
 
     intellijPlatform {
         // 統合版 IntelliJ IDEA (2025.3 以降は IC/IU の区別なし)。LSP API は無償で利用可能。
