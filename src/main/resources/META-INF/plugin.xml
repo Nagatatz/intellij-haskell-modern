@@ -33,6 +33,11 @@
         <lang.quoteHandler language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellQuoteHandler"/>
         <colorSettingsPage implementation="io.github.nagatatz.haskellmodern.lang.HaskellColorSettingsPage"/>
 
+        <completion.contributor language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <completion.contributor language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <liveTemplateContext contextId="HASKELL_MODERN" implementation="io.github.nagatatz.haskellmodern.editor.HaskellTemplateContext"/>
+        <defaultLiveTemplates file="liveTemplates/Haskell"/>
+
         <!-- Cabal -->
         <fileType name="Cabal" language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalFileType"
                   fieldName="INSTANCE" extensions="cabal"
@@ -68,6 +73,9 @@
     </applicationListeners>
 
     <actions>
+        <action id="Haskell.Toolchain" class="io.github.nagatatz.haskellmodern.editor.ToolchainAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
         <action id="Haskell.SearchHoogle" class="io.github.nagatatz.haskellmodern.hoogle.SearchHoogleAction"
                 icon="/icons/haskell.svg">
             <keyboard-shortcut keymap="$default" first-keystroke="alt shift H"/>

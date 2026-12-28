@@ -1,0 +1,15 @@
+<templateSet group="Haskell">
+    <template name="hsmod" value="module $NAME$ where&#10;&#10;$END$" description="Module header" toReformat="false" toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;Main&quot;" alwaysStopAt="true"/>
+        <context><option name="HASKELL_MODERN" value="true"/></context>
+    </template>
+    <template name="hsinst" value="instance $CLASS$ $TYPE$ where&#10;  $END$" description="Instance declaration" toReformat="false" toShortenFQNames="false">
+        <variable name="CLASS" expression="" defaultValue="" alwaysStopAt="true"/>
+        <variable name="TYPE" expression="" defaultValue="" alwaysStopAt="true"/>
+        <context><option name="HASKELL_MODERN" value="true"/></context>
+    </template>
+    <template name="hslang" value="{-# LANGUAGE $EXTENSION$ #-}&#10;$END$" description="LANGUAGE pragma" toReformat="false" toShortenFQNames="false">
+        <variable name="EXTENSION" expression="" defaultValue="&quot;OverloadedStrings&quot;" alwaysStopAt="true"/>
+        <context><option name="HASKELL_MODERN" value="true"/></context>
+    </template>
+</templateSet>
