@@ -91,6 +91,26 @@ class ZipVerificationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "provider implementation"):
             verify(self.directory, "0.1.0")
 
+    def test_missing_descriptor_code_is_rejected_even_without_build_directory(self):
+        self.contents = self.contents.copy()
+        del self.contents[ENTRY.replace("HlsIntegrationProvider", "HlsClientDescriptor")]
+        self.package()
+        with self.assertRaisesRegex(ValueError, "HlsClientDescriptor"):
+            verify(self.directory, "0.1.0", compiled=None)
+        self.assertFalse(self.archive.with_suffix(".zip.sha256").exists())
+
+    def test_unregistered_helper_must_match_compiled_bytes(self):
+        self.contents = self.contents.copy()
+        helper = ENTRY.replace("HlsIntegrationProvider", "HlsLocator$Located")
+        original = self.contents.pop(helper)
+        self.package()
+        with self.assertRaisesRegex(ValueError, "Class inventory"):
+            verify(self.directory, "0.1.0")
+        self.contents[helper] = original[:4]
+        self.package()
+        with self.assertRaisesRegex(ValueError, "Class differs"):
+            verify(self.directory, "0.1.0")
+
     def test_broken_zip(self):
         self.archive.write_bytes(b"not a ZIP")
         with self.assertRaises(BadZipFile):
