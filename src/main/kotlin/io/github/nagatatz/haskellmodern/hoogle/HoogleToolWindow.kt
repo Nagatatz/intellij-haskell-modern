@@ -28,6 +28,8 @@ import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.DefaultListModel
+import javax.swing.JButton
+import javax.swing.JLabel
 import javax.swing.JEditorPane
 import javax.swing.JList
 import javax.swing.JPanel
@@ -70,6 +72,7 @@ class HooglePanel(private val project: Project) : JPanel(BorderLayout()), Dispos
     }
     private val alarm = Alarm(Alarm.ThreadToUse.POOLED_THREAD, this)
     private val generation = AtomicInteger()
+    private var disposed = false
 
     init {
         list.selectionMode = ListSelectionModel.SINGLE_SELECTION
@@ -121,6 +124,26 @@ class HooglePanel(private val project: Project) : JPanel(BorderLayout()), Dispos
         splitter.secondComponent = ScrollPaneFactory.createScrollPane(details, true)
         add(searchField, BorderLayout.NORTH)
         add(splitter, BorderLayout.CENTER)
+
+        val status = JLabel()
+        val update = JButton("Update local index").apply {
+            toolTipText = "Run hoogle generate --local in the project environment (CLI backend)"
+            addActionListener {
+                isEnabled = false
+                status.text = "Updating…"
+                LocalHoogleIndex.update(project) { message ->
+                    if (!disposed) {
+                        isEnabled = true
+                        status.text = message
+                        status.toolTipText = message
+                    }
+                }
+            }
+        }
+        add(JPanel(BorderLayout(8, 0)).apply {
+            add(update, BorderLayout.WEST)
+            add(status, BorderLayout.CENTER)
+        }, BorderLayout.SOUTH)
     }
 
     fun focusSearch() {
@@ -179,7 +202,10 @@ class HooglePanel(private val project: Project) : JPanel(BorderLayout()), Dispos
         BrowserUtil.browse(url)
     }
 
-    override fun dispose() = Unit
+    override fun dispose() {
+        disposed = true
+        generation.incrementAndGet()
+    }
 
     companion object {
         fun renderDetails(r: HoogleResult): String = buildString {
