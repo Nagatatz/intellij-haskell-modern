@@ -33,6 +33,14 @@ Settings → Languages & Frameworks → Haskell で CLI を選び、必要なら
 - Haskell ソースで `hsmod`、`hsinst`、`hslang` と入力して Tab キーを押すと、モジュール宣言、インスタンス宣言、LANGUAGE プラグマのひな形を展開できます。
 - 信頼済みプロジェクトで Tools → Check Haskell Toolchain を実行すると GHC、Cabal、HLS のパスとバージョンが表示されます。HLS が `haskell-language-server-wrapper` の場合は `--probe-tools` も実行します。各コマンドは10秒でタイムアウトします。診断結果を共有する前にローカルのパスなどを確認してください。
 
+## ローカルの Hackage 索引と依存追加
+
+1. Tools → **Load Local Hackage Index** で、Cabal のキャッシュにある `hackage.haskell.org/01-index.tar` または `00-index.tar` を選びます。必要なら事前に端末で `cabal update` を実行します。読み込みと検索に通信は不要です。プロジェクトを閉じた後や更新時は選び直します。
+2. `.cabal` の `build-depends: base, aes` などで基本補完を実行すると、前方一致するパッケージ名と索引内の最新版が表示されます。
+3. コンポーネントの見出しか本文にカーソルを置き、Tools → **Add Hackage Dependency** で名前の先頭を入力します。候補は先頭100件です。選択すると `text >= 2.1.2 && < 2.2` のような範囲を直接の `build-depends` に挿入します。Undo で戻せます。最新版がプロジェクトの依存制約や GHC に合うかは Cabal で確認してください。
+
+空白インデントを対象とし、タブや波括弧を含むファイル、共有の `common` とそれを import したコンポーネント、同じ依存が条件節を含めて存在する場合などは自動追加を行いません。
+
 ## ビルドと配布物の検査
 
 JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポジトリのルートで実行してください。
