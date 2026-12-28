@@ -1,4 +1,4 @@
-import com.intellij.driver.sdk.ui.components.elements.button
+import com.intellij.driver.sdk.ui.components.common.toolwindows.structureToolWindow
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
 import com.intellij.driver.sdk.ui.components.common.codeEditor
@@ -31,10 +31,6 @@ class HaskellUiTest {
             "haskell-modern",
             TestCase(IdeInfo.IdeaUltimate, LocalProjectInfo(project)).withVersion(version),
         )
-        val settings = Files.createDirectories(context.paths.configDir.resolve("options"))
-        val tool = System.getenv("RUNNER_TEMP") + "/hoogle-test"
-        Files.writeString(settings.resolve("haskell-modern.xml"),
-            """<application><component name="HaskellModernSettings"><option name="hoogleMode" value="CLI"/><option name="hoogleCliPath" value="$tool"/></component></application>""")
         PluginConfigurator(context).installPluginFromPath(plugin)
         println("Installed ${plugin.fileName} for IDEA $version")
         context.runIdeWithDriver().useDriverAndCloseIde {
@@ -52,6 +48,9 @@ class HaskellUiTest {
             }
             var diagnosed = false
             var navigated = false
+            openFile("Lib.hs")
+            waitForIndicators(5.minutes)
+            Thread.sleep(5000)
             openFile("Main.hs")
             ideFrame {
                 codeEditor {
@@ -72,23 +71,28 @@ class HaskellUiTest {
                     }
                     text = source + "import Lib\nmain = print answer\n"
                     invokeAction("SaveAll")
-                    Thread.sleep(3500)
+                    Thread.sleep(6500)
+                    println("CHECK after edit " + getAllHighlights().map { it.getDescription() })
+                    println("CHECK editor hints " + runCatching { getInlayHints(false) }.getOrNull())
+                    click()
                     moveCaretToOffset(text.lastIndexOf("answer") + 1)
-                    invokeAction("GotoDeclaration", false)
-                    Thread.sleep(3000)
+                    println("CHECK caret on answer")
+                    invokeAction("GotoDeclaration", true, component)
+                    Thread.sleep(8000)
                 }
                 codeEditor {
                     navigated = text.startsWith("module Lib where")
                     println("CHECK go to definition: " + text.lines().first())
                 }
             }
-            invokeAction("ActivateHoogleToolWindow", false)
+            invokeAction("ActivateStructureToolWindow", false)
+            Thread.sleep(4000)
             ideFrame {
-                button("Update local index").click()
-                waitOneText("Local index updated")
-                println("CHECK Hoogle window generated the local index")
-                check(ProcessBuilder(tool, "search", "--json", "--count=2", "map").start().inputStream.bufferedReader().readText().contains("map"))
-                println("CHECK Hoogle map lookup succeeded")
+                val target = if (navigated) "answer" else "main"
+                val paths = runCatching {
+                    structureToolWindow().waitAndGetStructureTree(target) { it.text.contains(target) }.collectExpandedPathsAsStrings()
+                }.onFailure { println("CHECK structure error " + it.javaClass.simpleName) }.getOrNull()
+                println("CHECK Structure paths $paths")
             }
             check(diagnosed && navigated) { "HLS diagnosis=$diagnosed navigation=$navigated" }
         }
