@@ -1,3 +1,6 @@
+import com.intellij.driver.client.Remote
+import com.intellij.driver.sdk.getProgressIndicators
+import com.intellij.driver.sdk.guessOpenedProject
 import com.intellij.driver.sdk.ui.components.elements.comboBox
 import com.intellij.driver.sdk.ui.components.elements.textField
 import com.intellij.driver.sdk.ui.components.elements.button
@@ -19,6 +22,11 @@ import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.minutes
+
+@Remote("com.intellij.openapi.progress.ProgressModel")
+interface HoogleTaskProgress {
+    fun cancel()
+}
 
 class HaskellUiTest {
     @Test
@@ -56,14 +64,30 @@ class HaskellUiTest {
                 }
             }
             invokeAction("ActivateHoogleToolWindow", false)
+            val opened = guessOpenedProject()
             for ((mode, expected) in listOf(
                 "ok" to "Local index updated",
                 "fail" to "Hoogle failed (exit code 1)",
                 "stop" to "Hoogle failed (exit code 124)",
+                "cancel" to "Update cancelled",
             )) {
                 Files.writeString(Path.of("$tool.mode"), mode)
                 ideFrame {
                     button("Update local index").click()
+                }
+                if (mode == "cancel") {
+                    val marker = Path.of("$tool.updating")
+                    for (attempt in 0..100) {
+                        if (Files.exists(marker)) break
+                        Thread.sleep(30)
+                    }
+                    check(Files.exists(marker))
+                    val work = getProgressIndicators(opened).single { it.first.getTitle().contains("Updating local Hoogle index") }
+                    check(work.first.isCancellable())
+                    cast(work.second, HoogleTaskProgress::class).cancel()
+                    println("CHECK IDE progress cancellation requested")
+                }
+                ideFrame {
                     waitOneText(expected)
                 }
                 println("CHECK Hoogle $mode -> $expected")

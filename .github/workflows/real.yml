@@ -28,6 +28,7 @@ jobs:
             case "$(cat "$0.mode")" in
               fail) exec hoogle "$@" --database=/dev/null/no.hoo ;;
               stop) exec timeout 0.05s hoogle "$@" ;;
+              cancel) touch "$0.updating"; exec hoogle "$@" ;;
             esac
           fi
           exec hoogle "$@"
