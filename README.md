@@ -25,13 +25,13 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポジトリのルートで実行してください。
 
 ```bash
-python3 -B -m unittest discover -s scripts
 ./gradlew --no-daemon --max-workers=2 test buildPlugin verifyPlugin
+python3 -B -m unittest discover -s scripts
 python3 -B scripts/verify_zip.py
 (cd build/distributions && sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256)
 ```
 
-ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。JDK の javap でクラスを読み取り、プロバイダー名と fileOpened メソッドの存在も検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
+ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。JDK の javap でクラスを読み取り、IDE への登録、LSP インターフェース、fileOpened の引数とクライアント起動の呼び出しも検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
 
 [Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。IDE 実機での動作、署名、Marketplace 公開は別途確認します。
 
