@@ -4,7 +4,7 @@ import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.execution.process.ProcessOutput
-import com.intellij.ide.impl.isTrusted
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.progress.ProgressIndicator
@@ -59,11 +59,11 @@ class ToolchainAction : DumbAwareAction() {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = e.project?.isTrusted() == true
+        e.presentation.isEnabledAndVisible = e.project?.let { TrustedProjects.isProjectTrusted(it) } == true
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-        val current = e.project?.takeIf { it.isTrusted() } ?: return
+        val current = e.project?.takeIf { TrustedProjects.isProjectTrusted(it) } ?: return
         object : Task.Backgroundable(current, "Checking Haskell tools", true) {
             private val reports = mutableListOf<String>()
 

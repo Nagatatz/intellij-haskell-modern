@@ -33,6 +33,11 @@
         <lang.quoteHandler language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellQuoteHandler"/>
         <colorSettingsPage implementation="io.github.nagatatz.haskellmodern.lang.HaskellColorSettingsPage"/>
 
+        <completion.contributor language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <completion.contributor language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <liveTemplateContext contextId="HASKELL_MODERN" implementation="io.github.nagatatz.haskellmodern.editor.HaskellTemplateContext"/>
+        <defaultLiveTemplates file="liveTemplates/Haskell"/>
+
         <!-- Cabal -->
         <fileType name="Cabal" language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalFileType"
                   fieldName="INSTANCE" extensions="cabal"
@@ -40,11 +45,6 @@
         <lang.parserDefinition language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalParserDefinition"/>
         <lang.syntaxHighlighterFactory language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalSyntaxHighlighterFactory"/>
         <lang.commenter language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalCommenter"/>
-
-        <completion.contributor language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
-        <completion.contributor language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
-        <liveTemplateContext contextId="HASKELL_MODERN" implementation="io.github.nagatatz.haskellmodern.editor.HaskellTemplateContext"/>
-        <defaultLiveTemplates file="liveTemplates/Haskell"/>
 
         <!-- Settings -->
         <applicationConfigurable parentId="language" id="haskell.modern.settings" displayName="Haskell"
