@@ -14,13 +14,13 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.github.nagatatz.haskellmodern.editor.HaskellTemplateContext
 
 class EditorIntegrationTest : BasePlatformTestCase() {
-    private fun complete(name: String, before: String, target: String, expected: String) {
+    private fun complete(name: String, before: String, target: String, expected: String, key: Char = '\t') {
         myFixture.configureByText(name, before)
         val choices = myFixture.completeBasic()
         if (!choices.isNullOrEmpty()) {
             val choice = choices.first { it.lookupString == target }
             myFixture.lookup.currentItem = choice
-            myFixture.finishLookup('\t')
+            myFixture.finishLookup(key)
         }
         myFixture.checkResult(expected)
     }
@@ -45,6 +45,11 @@ class EditorIntegrationTest : BasePlatformTestCase() {
             absent("demo.cabal", "$section\n  build-dep<caret>", "build-depends")
         }
         absent("demo.cabal", "library {\n  build-dep<caret>\n}", "build-depends")
+        absent("demo.cabal", "library {\n  ghc-options: -DEND=}\nsynops<caret>\n}", "synopsis")
+        absent("demo.cabal", "library {\n  ghc-options:\n    -DEND=}\nsynops<caret>\n}", "synopsis")
+        absent("demo.cabal", "library {\n  ghc-options: -Wall -- note\n  build-dep<caret>\n}", "build-depends")
+        complete("demo.cabal", "library {\n  ghc-options: -DSTART={\n}\nsynops<caret>",
+            "synopsis: ", "library {\n  ghc-options: -DSTART={\n}\nsynopsis: ")
         absent("demo.cabal", "library\n{\nsynops<caret>\n}", "synopsis")
         absent("demo.cabal", "library\n  if flag(x) {\n    build-dep<caret>\n  }", "build-depends")
         absent("cabal.project", "package demo {\n  flags<caret>\n}", "flags")
@@ -98,6 +103,15 @@ class EditorIntegrationTest : BasePlatformTestCase() {
     fun testPragmaCompletion() {
         complete("Main.hs", "{-# LANGUAGE OverloadedStr<caret> #-}", "OverloadedStrings", "{-# LANGUAGE OverloadedStrings #-}")
         complete("Main.hs", "{-# OPTIONS_GHC -Wno-unused-im<caret> #-}", "-Wno-unused-imports", "{-# OPTIONS_GHC -Wno-unused-imports #-}")
+    }
+
+    fun testPragmaCompletionWithinWords() {
+        complete("Main.hs", "{-# LANGUAGE OverloadedStr<caret>ings #-}", "OverloadedStrings",
+            "{-# LANGUAGE OverloadedStrings #-}", '\n')
+        complete("Main.hs", "{-# LANGUAGE Overloaded<caret>Strings, GADTs #-}", "OverloadedLabels",
+            "{-# LANGUAGE OverloadedLabels, GADTs #-}", '\n')
+        complete("Main.hs", "{-# OPTIONS_GHC -Wno-<caret>unused-imports -Wall #-}", "-Wno-orphans",
+            "{-# OPTIONS_GHC -Wno-orphans -Wall #-}", '\n')
     }
 
     fun testRegisteredTemplatesAndAction() {

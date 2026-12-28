@@ -84,11 +84,11 @@ internal object Suggestions {
         for (raw in previous.lineSequence()) {
             val text = raw.substringBefore("--").trimStart()
             if ('{' !in text && '}' !in text) continue
-            if (depth == 0) {
-                val word = text.takeWhile { it.isLetterOrDigit() || it == '-' }.lowercase()
-                if (!text.startsWith('{') && word !in CabalLexer.SECTIONS && word !in CabalLexer.CONDITIONALS) continue
-                if (header.matchesAt(text, 0)) continue
-            }
+            // Braces in a field or its options (e.g. ghc-options: -DEND=}) are data.
+            if (header.matchesAt(text, 0)) continue
+            val word = text.takeWhile { it.isLetterOrDigit() || it == '-' }.lowercase()
+            if (!text.startsWith('{') && !text.startsWith('}') &&
+                word !in CabalLexer.SECTIONS && word !in CabalLexer.CONDITIONALS) continue
             for (c in text) {
                 if (c == '{') depth++
                 if (c == '}' && depth > 0) depth--
@@ -154,7 +154,19 @@ class HaskellCompletions : CompletionContributor(), DumbAware {
         val target = result.withPrefixMatcher(choices.prefix)
         for (value in choices.items) {
             if (value.startsWith(choices.prefix, ignoreCase = true)) {
-                target.addElement(LookupElementBuilder.create(value).withPresentableText(value.trimEnd()))
+                val item = LookupElementBuilder.create(value).withPresentableText(value.trimEnd())
+                if (file.fileType == HaskellFileType) {
+                    target.addElement(item.withInsertHandler { context, _ ->
+                        // Enter replaces the prefix only. Consume the rest of this name or hyphenated option.
+                        val start = context.tailOffset
+                        val current = context.document.charsSequence
+                        var end = start
+                        while (end < current.length && (current[end].isLetterOrDigit() || current[end] == '-')) end++
+                        if (end > start) context.document.deleteString(start, end)
+                    })
+                } else {
+                    target.addElement(item)
+                }
             }
         }
     }
