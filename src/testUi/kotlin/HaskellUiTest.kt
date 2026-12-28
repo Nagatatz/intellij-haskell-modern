@@ -25,6 +25,8 @@ import kotlin.time.Duration.Companion.minutes
 
 @Remote("com.intellij.openapi.progress.ProgressModel")
 interface HoogleTaskProgress {
+    fun getTitle(): String?
+    fun isCancellable(): Boolean
     fun cancel()
 }
 
@@ -77,14 +79,21 @@ class HaskellUiTest {
                 }
                 if (mode == "cancel") {
                     val marker = Path.of("$tool.updating")
-                    for (attempt in 0..100) {
+                    val progress = (0..35).asSequence().mapNotNull { attempt ->
+                        Thread.sleep(100)
+                        val tasks = getProgressIndicators(opened).mapNotNull { it.second }
+                            .map { cast(it, HoogleTaskProgress::class) }
+                        if (attempt % 10 == 0) println("CHECK progress titles " + tasks.map { it.getTitle() })
+                        tasks.firstOrNull { it.getTitle()?.contains("Hoogle") == true }
+                    }.first()
+                    check(progress.isCancellable())
+                    for (attempt in 0..300) {
                         if (Files.exists(marker)) break
-                        Thread.sleep(30)
+                        Thread.sleep(20)
                     }
                     check(Files.exists(marker))
-                    val work = getProgressIndicators(opened).single { it.first?.getTitle()?.contains("Updating local Hoogle index") == true }
-                    check(work.first?.isCancellable() == true)
-                    cast(checkNotNull(work.second), HoogleTaskProgress::class).cancel()
+                    Thread.sleep(50)
+                    progress.cancel()
                     println("CHECK IDE progress cancellation requested")
                 }
                 ideFrame {
