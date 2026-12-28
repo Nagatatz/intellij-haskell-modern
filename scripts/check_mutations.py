@@ -5,6 +5,8 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("hackage/HackageSources", "require(isLocal(parent))", "require(true)", "HackageSourcesTest.remoteDestinationHasNoSideEffects"),
+    ("hackage/HackageSources", "require(isLocal(destination))", "require(true)", "HackageSourcesTest.remoteDestinationHasNoSideEffects"),
     ("hackage/HackageSources", '"get", packageId', '"get", "wrong"', "HackageSourcesTest.packageAndDestinationAreSeparateArguments"),
     ("hackage/HackageSources", '"--destdir=$directory"', '"--destdir=."', "HackageSourcesTest.packageAndDestinationAreSeparateArguments"),
     ("hackage/HackageSources", '!path.startsWith(root)', 'false', "HackageSourcesTest.pathsStayInsideEachDownload"),
