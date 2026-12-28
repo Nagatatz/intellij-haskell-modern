@@ -79,6 +79,12 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
         }
     }
 
+    internal fun createCommandLine(executable: Path, root: Path): GeneralCommandLine =
+        GeneralCommandLine(executable.toString())
+            .withWorkingDirectory(root)
+            .withParameters(command.arguments(target, arguments))
+            .withCharset(Charsets.UTF_8)
+
     override fun getState(executor: Executor, environment: ExecutionEnvironment) =
         object : CommandLineState(environment) {
             override fun startProcess(): ProcessHandler {
@@ -92,10 +98,7 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
                 } ?: throw ExecutionException("No cabal.project or .cabal file inside this project. Check the start directory.")
                 val executable = HlsLocator.locate(project, "", listOf("cabal"))
                     ?: throw ExecutionException("Install cabal-install on PATH or via ghcup in the project environment")
-                val line = GeneralCommandLine(executable.exe.toString())
-                    .withWorkingDirectory(root)
-                    .withParameters(command.arguments(target, arguments))
-                    .withCharset(Charsets.UTF_8)
+                val line = createCommandLine(executable.exe, root)
                 if (executable.fromGhcup) {
                     val descriptor = HlsLocator.descriptor(project)
                     val eel = EelProviderUtil.toEelApiBlocking(descriptor)
