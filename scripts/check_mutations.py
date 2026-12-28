@@ -5,6 +5,7 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("hackage/CabalDependencies", "if (editing && read(line) == null) return null", "", "HackageEditorTest.testEveryCaretLineAroundStanzaBoundary"),
     ("hackage/CabalDependencies", "editing && header.text.startsWith", "false && header.text.startsWith", "HackageEditorTest.testSharedAndContinuedFields"),
     ("hackage/CabalDependencies", "editing = false", "editing = true", "HackageEditorTest.testCompletionFromLocalIndex"),
     ("hackage/HackageIndex", "a[i] > b[i]", "a[i] < b[i]", "HackageIndexTest.allVersionSubsets"),
