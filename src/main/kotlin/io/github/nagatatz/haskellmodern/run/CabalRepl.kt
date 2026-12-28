@@ -2,7 +2,7 @@ package io.github.nagatatz.haskellmodern.run
 
 import com.intellij.execution.configurations.ConfigurationTypeUtil
 import com.intellij.execution.executors.DefaultRunExecutor
-import com.intellij.execution.process.ProcessAdapter
+import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
@@ -50,7 +50,7 @@ internal class CabalRepl(private val project: Project, scope: CoroutineScope) {
 
     fun attach(handler: ProcessHandler) {
         session.set(handler)
-        handler.addProcessListener(object : ProcessAdapter() {
+        handler.addProcessListener(object : ProcessListener {
             override fun processTerminated(event: ProcessEvent) {
                 session.compareAndSet(handler, null)
             }

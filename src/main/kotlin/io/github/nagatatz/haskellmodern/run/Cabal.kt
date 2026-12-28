@@ -10,7 +10,7 @@ internal enum class CabalCommand {
     override fun toString() = name.lowercase()
 
     fun arguments(target: String, extra: String): List<String> = buildList {
-        add(toString())
+        add(this@CabalCommand.toString())
         if (target.isNotBlank()) {
             require(!target.trim().startsWith('-') && target.none { it == '\n' || it == '\r' }) {
                 "Expected a Cabal component, not an option"
@@ -70,7 +70,6 @@ internal enum class ReplInput {
             LOAD -> ":load \"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"\n"
             TYPE -> ":type " + text.trim() + "\n"
             INFO -> ":info " + text.trim() + "\n"
-            else -> error("unreachable")
         }
     }
 }

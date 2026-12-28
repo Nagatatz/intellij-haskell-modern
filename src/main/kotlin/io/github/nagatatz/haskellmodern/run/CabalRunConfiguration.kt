@@ -14,7 +14,7 @@ import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
-import com.intellij.ide.impl.isTrusted
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
@@ -82,7 +82,7 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
     override fun getState(executor: Executor, environment: ExecutionEnvironment) =
         object : CommandLineState(environment) {
             override fun startProcess(): ProcessHandler {
-                if (!project.isTrusted()) throw ExecutionException("Trust the project before running Cabal")
+                if (!TrustedProjects.isProjectTrusted(project)) throw ExecutionException("Trust the project before running Cabal")
                 checkConfiguration()
                 val base = project.basePath?.let { Path.of(it) } ?: throw ExecutionException("No project directory")
                 val root = try {
