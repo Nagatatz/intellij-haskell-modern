@@ -1,0 +1,64 @@
+name: Release candidate checks
+on:
+  push:
+    branches: [test/26-candidate]
+permissions:
+  contents: read
+jobs:
+  mutations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./gradlew --max-workers=2 test
+      - run: python3 -B scripts/release_mutations.py
+  cabal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Exercise the commands used by the plugin with GHCi
+        run: |
+          set -eu
+          ghc --version
+          cabal --version
+          mkdir "$RUNNER_TEMP/cabal demo"
+          cd "$RUNNER_TEMP/cabal demo"
+          printf 'remote-repo-cache: %s/cache\n' "$PWD" > cabal.config
+          export CABAL_CONFIG="$PWD/cabal.config"
+          printf 'packages: .\nactive-repositories: :none\n' > cabal.project
+          cat > demo.cabal <<'CABAL'
+          cabal-version: 3.0
+          name: demo
+          version: 0.1.0
+          executable demo
+            main-is: Main.hs
+            build-depends: base
+            default-language: Haskell2010
+          test-suite unit
+            type: exitcode-stdio-1.0
+            main-is: Main.hs
+            build-depends: base
+            default-language: Haskell2010
+          benchmark small
+            type: exitcode-stdio-1.0
+            main-is: Main.hs
+            build-depends: base
+            default-language: Haskell2010
+          CABAL
+          printf 'module Main where\nmain :: IO ()\nmain = putStrLn "release check"\n' > Main.hs
+          cabal build --offline
+          cabal run exe:demo --offline | grep 'release check'
+          cabal test test:unit --offline
+          cabal bench bench:small --offline
+          printf ':load "%s/Main.hs"\n:{\nlet answer = 40 + 2\n:}\n:type answer\n:info answer\nprint answer\n:quit\n' "$PWD" | cabal repl exe:demo --offline 2>&1 | tee repl.log
+          grep 'answer ::' repl.log
+          grep '42' repl.log
