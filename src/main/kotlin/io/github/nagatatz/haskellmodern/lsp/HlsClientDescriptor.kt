@@ -63,7 +63,7 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
             .withParameters(ParametersListUtil.parse(settings.hlsExtraArgs))
             .withCharset(Charsets.UTF_8)
         project.basePath?.let { cmd.withWorkingDirectory(java.nio.file.Path.of(it)) }
-        HlsLocator.configurePath(project, located, cmd)
+        HlsLocator.launchPath(project, located)?.let { cmd.withEnvironment("PATH", it) }
         return cmd
     }
 

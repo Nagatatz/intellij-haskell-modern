@@ -14,7 +14,7 @@ internal object CabalResults {
     private val start = Regex("""Test suite (.+): RUNNING\.\.\.""")
     private val ansi = Regex("""\x1b\[[0-9;]*m""")
     private val specSummary = Regex("""(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?""")
-    private val tastySummary = Regex("""(?:All |\d+ out of )(\d+) tests? (?:passed|failed).*""")
+    private val tastySummary = Regex("""(?:All |(\d+) out of )(\d+) tests? (passed|failed)(?: \(.*\))?""")
     private val spec = Regex("""(.+?) (?:\[(✔|✓|✘|✗|‐|-)\]|FAILED \[(\d+)\])(?: \[\d+\])?""")
     private val tasty = Regex("""(.+):\s+(OK|FAIL|SKIP|PENDING)(?:\s+.*)?""")
     private val numbered = Regex("""(\d+)\) .*""")
@@ -46,9 +46,16 @@ internal object CabalResults {
     private fun parseSuite(suite: String, lines: List<String>): List<CabalResult> {
         val last = lines.lastOrNull() ?: return emptyList()
         val summary = specSummary.matchEntire(last)
-        val total = (summary ?: tastySummary.matchEntire(last))?.groupValues?.get(1)?.toIntOrNull()
-            ?: return emptyList()
-        val failures = lines.indexOf("Failures:")
+        val units = tastySummary.matchEntire(last)
+        val total = (summary?.groupValues?.get(1) ?: units?.groupValues?.get(2))?.toIntOrNull() ?: return emptyList()
+        val expectedFailures = when {
+            summary != null -> summary.groupValues[2].toIntOrNull()
+            units == null -> null
+            units.groupValues[1].isEmpty() && units.groupValues[3] == "passed" -> 0
+            units.groupValues[3] == "failed" -> units.groupValues[1].toIntOrNull()
+            else -> null
+        } ?: return emptyList()
+        val failures = if (summary != null && expectedFailures > 0) lines.lastIndexOf("Failures:") else -1
         val locations = mutableMapOf<Int, String>()
         if (summary != null && failures >= 0) {
             for (i in failures + 2 until lines.size) {
@@ -61,7 +68,8 @@ internal object CabalResults {
         var failed = 0
         var detailIndent: Int? = null
         for ((i, line) in lines.withIndex()) {
-            if (i == failures || line.startsWith("Finished in ") || i == lines.lastIndex) break
+            if (i == failures || i == lines.lastIndex) break
+            if (summary != null && i == lines.lastIndex - 1 && line.startsWith("Finished in ")) break
             val value = line.trimStart()
             val indent = line.length - value.length
             if (detailIndent != null && indent > detailIndent) continue
@@ -93,9 +101,11 @@ internal object CabalResults {
             detailIndent = indent
         }
         if (results.size != total) return emptyList()
-        if (summary != null && (failed != summary.groupValues[2].toIntOrNull() ||
-                results.count { it.outcome == Outcome.PENDING } != (summary.groupValues[3].ifEmpty { "0" }.toIntOrNull()))
-        ) return emptyList()
+        if (failed != expectedFailures) return emptyList()
+        if (summary != null) {
+            val pending = summary.groupValues[3].ifEmpty { "0" }.toIntOrNull()
+            if (results.count { it.outcome == Outcome.PENDING } != pending) return emptyList()
+        }
         return results
     }
 

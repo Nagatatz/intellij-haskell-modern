@@ -95,13 +95,14 @@ open class ToolchainAction : DumbAwareAction() {
                     } catch (_: InvalidPathException) {
                         null
                     }
+                    val path = located?.let { HlsLocator.launchPath(current, it) }
                     reports.add(Toolchain.report(name, located, configured, { candidate ->
-                        located?.let { HlsLocator.wrapperCandidate(current, it, candidate) }
+                        HlsLocator.wrapperCandidate(current, path, candidate)
                     }) { tool, argument ->
                         indicator.checkCanceled()
                         val command = GeneralCommandLine(tool.exe.toString()).withParameters(argument)
                             .withCharset(Charsets.UTF_8)
-                        if (located != null) HlsLocator.configurePath(current, located, command)
+                        if (path != null) command.withEnvironment("PATH", path)
                         current.basePath?.let { command.withWorkingDirectory(Path.of(it)) }
                         CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 10_000, true)
                     })

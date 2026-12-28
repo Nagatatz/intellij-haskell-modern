@@ -5,7 +5,10 @@ import io.github.nagatatz.haskellmodern.editor.HlsCompatibility
 import io.github.nagatatz.haskellmodern.editor.Toolchain
 import io.github.nagatatz.haskellmodern.lsp.HlsLocator.Located
 import org.junit.Assert.*
+import io.github.nagatatz.haskellmodern.lsp.HlsLocator
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.nio.file.Path
 import kotlin.random.Random
 
@@ -15,6 +18,26 @@ class HlsCompatibilityTest {
     private fun banner(ghc: String) = "haskell-language-server version: 2.14.0.0 (GHC: $ghc) (PATH: /tools/hls)"
     private fun probe(ghc: String) = banner("9.10.3") + "\nTool versions found on the PATH\nghc: 9.14.2\n" +
         "Tool versions in your project\nghc:            $ghc\n"
+
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test fun loginPathDoesNotFallBackToIdePath() {
+        val bin = folder.newFolder("ghcup bin")
+        val login = folder.newFolder("login")
+        val ide = folder.newFolder("ide")
+        val name = "haskell-language-server-9.10.3"
+        val real = login.resolve(name).apply { writeText(""); setExecutable(true) }
+        val other = ide.resolve(name).apply { writeText(""); setExecutable(true) }
+        fun find(path: String) = HlsLocator.searchPath(path, name, false, ::located)?.exe
+        assertEquals(real.toPath(), find("$bin:$login"))
+        assertEquals(other.toPath(), find("$ide:$login"))
+        assertNull(find(bin.toString()))
+        val preferred = bin.resolve(name).apply { writeText(""); setExecutable(true) }
+        assertEquals(preferred.toPath(), find("$bin:$login"))
+        val windows = mutableListOf<String>()
+        HlsLocator.searchPath("C:\\ghcup;D:\\tools", name, true) { windows.add(it); null }
+        assertEquals(listOf("C:\\ghcup\\$name.exe", "D:\\tools\\$name.exe"), windows)
+    }
 
     @Test fun selectionModel() {
         // All pairs of absent, same, different, unreadable and failed probes, plus no project compiler.
