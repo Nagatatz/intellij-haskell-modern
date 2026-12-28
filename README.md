@@ -2,9 +2,9 @@
 
 ## GitHub Release からのインストール
 
-[0.1.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.1.0) の `intellij-haskell-modern-0.1.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
+[0.2.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.2.0) の `intellij-haskell-modern-0.2.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.2.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
 
-署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.1.0.md) を参照してください。
+署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.2.0.md) を参照してください。
 
 <!-- Plugin description -->
 Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Haskell plugin and rebuilt on today's tooling:
@@ -53,7 +53,7 @@ JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポ�
 ./gradlew --no-daemon --max-workers=2 test buildPlugin verifyPlugin
 python3 -B -m unittest discover -s scripts
 python3 -B scripts/verify_zip.py
-(cd build/distributions && sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256)
+(cd build/distributions && sha256sum -c intellij-haskell-modern-0.2.0.zip.sha256)
 ```
 
 ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。配布 JAR の全クラス名・内容を Gradle の instrumentCode 出力と照合し、JDK の javap でクラスを読み取り、IDE への登録、LSP インターフェース、fileOpened の引数とクライアント起動の呼び出しも検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
