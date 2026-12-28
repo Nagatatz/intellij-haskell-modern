@@ -53,9 +53,10 @@ jobs:
           HS
           printf 'remote-repo-cache: %s/cache\n' "$PWD" > cabal.config
           export CABAL_CONFIG="$PWD/cabal.config"
-          cabal test --with-compiler=/usr/bin/ghc --offline --test-show-details=always -j1 2>&1 | tee sample.log || true
-          grep 'FAILED' sample.log
-          grep 'FAIL' sample.log
+          cabal test specs --with-compiler=/usr/bin/ghc --offline --test-show-details=always -j1 2>&1 | tee sample.log || true
+          grep '1 failure' sample.log
+          cabal test units --with-compiler=/usr/bin/ghc --offline --test-show-details=always -j1 2>&1 | tee sample.log || true
+          grep 'broken:.*FAIL' sample.log
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -68,4 +69,6 @@ jobs:
           haskell-language-server-wrapper --version
           haskell-language-server-wrapper --probe-tools
           haskell-language-server-wrapper --project-ghc-version
-          for server in ~/.ghcup/bin/haskell-language-server-9.*; do "$server" --version; done
+          haskell-language-server-$(ghc --numeric-version) --version
+          ls ~/.ghcup/bin/haskell-language-server-*
+          ls ~/.ghcup/hls/*/lib/haskell-language-server*/bin/ || true
