@@ -1,0 +1,71 @@
+name: Cabal samples
+on:
+  push:
+    branches: [test/14-samples]
+permissions:
+  contents: read
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check sample output
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ghc libghc-hspec-dev libghc-tasty-hunit-dev
+          cd "$RUNNER_TEMP"
+          /usr/bin/ghc --version
+          cabal --version
+          cat > sample.cabal <<'CABAL'
+          cabal-version: 2.4
+          name: sample
+          version: 0.1.0
+          test-suite specs
+            type: exitcode-stdio-1.0
+            main-is: Spec.hs
+            build-depends: base, hspec
+            default-language: Haskell2010
+          test-suite units
+            type: exitcode-stdio-1.0
+            main-is: Unit.hs
+            build-depends: base, tasty, tasty-hunit
+            default-language: Haskell2010
+          CABAL
+          cat > Spec.hs <<'HS'
+          import Test.Hspec
+          main = hspec $ describe "numbers" $ do
+            it "ok" $ True `shouldBe` True
+            context "nested" $ do
+              it "broken" $ (1 :: Int) `shouldBe` 2
+              it "later" $ pendingWith "waiting"
+            it "again" $ True `shouldBe` True
+          HS
+          cat > Unit.hs <<'HS'
+          import Test.Tasty
+          import Test.Tasty.HUnit
+          main = defaultMain $ testGroup "numbers" [
+            testCase "ok" $ True @?= True,
+            testGroup "nested" [testCase "broken" $ (1 :: Int) @?= 2],
+            testCase "again" $ True @?= True]
+          HS
+          printf 'remote-repo-cache: %s/cache\n' "$PWD" > cabal.config
+          export CABAL_CONFIG="$PWD/cabal.config"
+          cabal test --with-compiler=/usr/bin/ghc --offline --test-show-details=always -j1 2>&1 | tee sample.log || true
+          grep 'FAILED' sample.log
+          grep 'FAIL' sample.log
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          ghcup list -t hls
+          ghc --version
+          ghcup install hls --set recommended
+          printf 'cradle:\n  direct:\n    arguments: []\n' > hie.yaml
+          haskell-language-server-wrapper --version
+          haskell-language-server-wrapper --probe-tools
+          haskell-language-server-wrapper --project-ghc-version
+          for server in ~/.ghcup/bin/haskell-language-server-9.*; do "$server" --version; done
