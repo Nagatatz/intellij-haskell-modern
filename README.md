@@ -14,12 +14,22 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 - IntelliJ IDEA 2026.1.4 以降（内蔵 LSP API が必要）
 - `haskell-language-server`（ghcup 推奨：`ghcup install hls`）、cabal、GHC
 
-## ビルド
+## ビルドと配布物の検査
+
+JDK 21 と Python 3（標準ライブラリのみ）を使用します。リポジトリのルートで実行してください。
+
 ```bash
-./gradlew test buildPlugin verifyPlugin
-# → build/distributions/intellij-haskell-modern-0.1.0.zip
+python3 -B -m unittest discover -s scripts
+./gradlew --no-daemon --max-workers=2 test buildPlugin verifyPlugin
+python3 -B scripts/verify_zip.py
+(cd build/distributions && sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256)
 ```
-Settings → Plugins → ⚙ → Install Plugin from Disk… で zip をインストール。
+
+ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
+
+[Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。IDE 実機での動作、署名、Marketplace 公開は別途確認します。
+
+Settings → Plugins → ⚙ → Install Plugin from Disk… で `intellij-haskell-modern-0.1.0.zip` を選びます。
 
 ## 設定
 Settings → Languages & Frameworks → Haskell
