@@ -20,8 +20,8 @@ class HackageEditorTest : BasePlatformTestCase() {
         val catalog = project.service<HackageCatalog>()
         catalog.index = indexOfPackages("aeson/2.2/aeson.cabal", "aeson-pretty/0.8/aeson-pretty.cabal")
         try {
-            for (body in listOf("build-depends: aes", "build-depends: base,\n    aes", "build-depends:\n    base\n  , aes")) {
-                val input = if (body.endsWith(", aes")) body.replace("\n  ,", "\n    ,") else body
+            for (input in listOf("build-depends: aes", "build-depends: base,\n    aes", "build-depends:\n    base\n    , aes",
+                "import: defaults\n  build-depends: aes")) {
                 myFixture.configureByText("demo.cabal", "library\n  $input<caret>")
                 val choices = myFixture.completeBasic().orEmpty().map { it.lookupString }
                 assertTrue(input, choices.containsAll(listOf("aeson", "aeson-pretty")))
@@ -35,6 +35,22 @@ class HackageEditorTest : BasePlatformTestCase() {
         } finally {
             catalog.index = HackageIndex.EMPTY
         }
+    }
+
+    fun testSharedAndContinuedFields() {
+        val shared = "common shared\n  build-depends: base\nlibrary\n  import: shared\n  build-depends: x\nexecutable app\n  import: shared"
+        myFixture.configureByText("demo.cabal", shared)
+        for (line in listOf(0, 1, 2, 4, 5)) {
+            assertFalse(CabalDependencies.add(project, myFixture.editor.document, line, pkg))
+            myFixture.checkResult(shared)
+        }
+        val note = "library\n  x-note:\n    build-depends: text\n    import: defaults\n"
+        myFixture.configureByText("demo.cabal", note + "  build-depends: base")
+        val doc = myFixture.editor.document
+        assertEquals(null, CabalDependencies.prefix(doc, doc.getLineEndOffset(2)))
+        assertTrue(CabalDependencies.add(project, doc, 0, pkg))
+        myFixture.checkResult(note + "  build-depends: text >= 2.1.2 && < 2.2, base")
+        assertFalse(CabalDependencies.add(project, doc, 0, pkg))
     }
 
     fun testStanzaAndUndo() {

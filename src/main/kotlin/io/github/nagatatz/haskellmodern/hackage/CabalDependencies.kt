@@ -22,7 +22,7 @@ internal object CabalDependencies {
     private data class Section(val header: Line, val indent: Int, val dependencies: List<Block>)
     private data class Insertion(val offset: Int, val text: String)
 
-    private fun section(doc: Document, line: Int): Section? {
+    private fun section(doc: Document, line: Int, editing: Boolean): Section? {
         fun read(i: Int): Line? {
             val start = doc.getLineStartOffset(i)
             val raw = doc.charsSequence.subSequence(start, doc.getLineEndOffset(i)).toString()
@@ -32,25 +32,29 @@ internal object CabalDependencies {
         }
         val header = (line downTo 0).asSequence().mapNotNull(::read).firstOrNull { it.indent == 0 } ?: return null
         if (!stanza.matches(header.text)) return null
+        if (editing && header.text.startsWith("common ", ignoreCase = true)) return null
         val lines = (header.number + 1 until doc.lineCount).asSequence().mapNotNull(::read)
             .takeWhile { it.indent > 0 }.toList()
         // Explicit blocks can put an apparent section at column zero. Imports can introduce hidden dependencies.
         if (doc.charsSequence.any { it == '{' || it == '}' || it == '\t' }) return null
         val indent = lines.minOfOrNull { it.indent } ?: 2
         val dependencies = mutableListOf<Block>()
-        for ((i, first) in lines.withIndex()) {
+        var i = 0
+        while (i < lines.size) {
+            val start = i++
+            val first = lines[start]
+            // A field owns its entire continuation, even prose resembling a dependency.
+            // Conditionals are not fields, so their child fields are still inspected.
             val key = field.matchAt(first.text, 0)?.groupValues?.get(1)?.lowercase() ?: continue
-            if (key == "import") return null
-            if (key != "build-depends") continue
-            var end = i + 1
-            while (end < lines.size && lines[end].indent > first.indent) end++
-            dependencies.add(Block(first, lines.subList(i, end)))
+            if (editing && key == "import") return null
+            while (i < lines.size && lines[i].indent > first.indent) i++
+            if (key == "build-depends") dependencies.add(Block(first, lines.subList(start, i)))
         }
         return Section(header, indent, dependencies)
     }
 
     private fun addition(doc: Document, line: Int, pkg: PackageVersion): Insertion? {
-        val section = section(doc, line) ?: return null
+        val section = section(doc, line, editing = true) ?: return null
         if (section.dependencies.any { it.contains(pkg.name) }) return null
         val fields = section.dependencies.filter { it.first.indent == section.indent }
         if (fields.size > 1) return null
@@ -84,7 +88,7 @@ internal object CabalDependencies {
         if ("--" in before || doc.charsSequence.subSequence(offset, doc.getLineEndOffset(line)).isNotBlank()) return null
         val prefix = before.takeLastWhile { it.isLetterOrDigit() || it == '-' }
         if (prefix.isEmpty()) return null
-        val fields = section(doc, line)?.dependencies ?: return null
+        val fields = section(doc, line, editing = false)?.dependencies ?: return null
         val block = fields.singleOrNull { it.lines.any { row -> row.number == line } } ?: return null
         val start = block.first.offset + block.first.indent + block.valueStart
         if (offset - prefix.length < start) return null
