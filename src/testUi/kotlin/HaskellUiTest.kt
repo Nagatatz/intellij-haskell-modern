@@ -1,3 +1,4 @@
+import com.intellij.driver.sdk.guessOpenedProject
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
 import com.intellij.driver.sdk.ui.components.common.codeEditor
@@ -36,6 +37,25 @@ class HaskellUiTest {
         context.runIdeWithDriver().useDriverAndCloseIde {
             waitForIndicators(5.minutes)
             println("IDE started: ${getProductVersion()}")
+            val base = Path.of(checkNotNull(guessOpenedProject()?.getBasePath()))
+            val dependency = Path.of(checkNotNull(System.getenv("SPLIT_SOURCE")))
+            check(!dependency.startsWith(base))
+            val hls = checkNotNull(System.getenv("TEST_HLS"))
+            fun hiedb(vararg arguments: String): Int {
+                val process = ProcessBuilder(hls, "hiedb", *arguments).directory(base.toFile())
+                    .redirectErrorStream(true).start()
+                val output = process.inputStream.bufferedReader().readLines()
+                val result = process.waitFor()
+                println("CHECK HieDb " + arguments.joinToString(" ") + " exit=" + result)
+                output.filter { it.contains("Data/List/Split") || it.contains("splitOn") || it.contains("hiedb at:") ||
+                    it.contains("Invalid") || it.contains("indexed") || it.contains("Error") }.take(8)
+                    .forEach { println("CHECK " + it.take(200)) }
+                return result
+            }
+            val build = dependency.resolve("dist-newstyle/build").toString()
+            val first = hiedb("--src-base-dir", dependency.toString(), "index", build)
+            if (first != 0) check(hiedb("index", build, "--src-base-dir", dependency.toString()) == 0)
+            hiedb("name-def", "splitOn", "Data.List.Split.Internals")
             openFile("Main.hs")
             var diagnosed = false
             ideFrame {

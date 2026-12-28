@@ -42,6 +42,8 @@ jobs:
           find dist-newstyle -name '*.hie' | tee "$RUNNER_TEMP/hie-files"
           grep 'Split.*hie$' "$RUNNER_TEMP/hie-files"
           printf 'SPLIT_DB=%s\nSPLIT_ID=%s\n' "$db" "$pkg" >> "$GITHUB_ENV"
+          echo "SPLIT_SOURCE=$PWD" >> "$GITHUB_ENV"
+          echo "TEST_HLS=$(command -v haskell-language-server-9.10.3)" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           printf 'module Main where\nimport Data.List.Split (splitOn)\nmain = print (splitOn "," "a,b")\n' > Main.hs
           ghc -fno-code -package-db "$db" -package-id "$pkg" Main.hs
