@@ -20,8 +20,11 @@ import kotlin.time.Duration.Companion.minutes
 class HaskellUiTest {
     @Test
     fun settingsAndEditor(@TempDir project: Path) {
-        val source = "module Main where\n"
+        val source = "module Main where\nimport Data.List.Split (splitOn)\nmain = print (splitOn \",\" \"a,b\")\n"
         Files.writeString(project.resolve("Main.hs"), source)
+        val db = checkNotNull(System.getenv("SPLIT_DB"))
+        val pkg = checkNotNull(System.getenv("SPLIT_ID"))
+        Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: [-i., -package-db, '$db', -package-id, '$pkg']\n")
         val version = checkNotNull(System.getProperty("ide.test.version"))
         val plugin = Path.of(checkNotNull(System.getProperty("path.to.build.plugin")))
         val context = Starter.newContext(
@@ -33,23 +36,36 @@ class HaskellUiTest {
         context.runIdeWithDriver().useDriverAndCloseIde {
             waitForIndicators(5.minutes)
             println("IDE started: ${getProductVersion()}")
-            invokeAction("ShowSettings", false)
-            ideFrame {
-                settingsDialog {
-                    openTreeSettingsSection("Languages & Frameworks", "Haskell")
-                    waitOneText("HLS executable:")
-                    println("Haskell settings opened")
-                    cancelButton.click()
-                    waitNotFound()
-                }
-            }
             openFile("Main.hs")
+            var diagnosed = false
             ideFrame {
                 codeEditor {
                     check(text == source)
-                    text = source + "main = print 42\n"
-                    check(text == source + "main = print 42\n")
-                    println("Edited Main.hs")
+                    text = source.replace("print (splitOn", "missingAnswer (splitOn")
+                    for (i in 0 until 45) {
+                        Thread.sleep(1000)
+                        val errors = getAllHighlights().map { it.getDescription() }
+                        if (errors.any { it?.contains("missingAnswer") == true }) {
+                            diagnosed = true
+                            println("CHECK HLS diagnosis $errors")
+                            break
+                        }
+                        if (i == 44) println("CHECK No diagnostic $errors")
+                    }
+                    text = source
+                    invokeAction("SaveAll")
+                    Thread.sleep(7000)
+                    println("CHECK accepted split " + getAllHighlights().map { it.getDescription() })
+                    click()
+                    moveCaretToOffset(text.lastIndexOf("splitOn") + 1)
+                    invokeAction("GotoDeclaration", true, component)
+                    Thread.sleep(8000)
+                }
+                codeEditor {
+                    val header = text.lines().firstOrNull { it.startsWith("module ") }
+                    println("CHECK external module=$header line=" + getCaretLine())
+                    check(diagnosed)
+                    check(header?.contains("Data.List.Split") == true)
                 }
             }
         }

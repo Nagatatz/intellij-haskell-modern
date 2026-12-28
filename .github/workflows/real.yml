@@ -1,0 +1,64 @@
+name: IDE external package and HIE
+on:
+  push:
+    branches: [test/15-external]
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install HLS 2.14
+        timeout-minutes: 5
+        run: ghcup install hls --set 2.14.0.0
+      - name: Install matching GHC 9.10.3
+        timeout-minutes: 8
+        run: |
+          ghcup install ghc --set 9.10.3
+          ghc --version
+          haskell-language-server-9.10.3 --version
+          df -h .
+      - name: Build a separate dependency with HIE data outside the project
+        run: |
+          set -eu
+          cabal update
+          mkdir "$RUNNER_TEMP/externals"
+          cd "$RUNNER_TEMP/externals"
+          cabal get split-0.2.5.1
+          cd split-0.2.5.1
+          sha256sum src/Data/List/Split*.hs src/Data/List/Split/*.hs > "$RUNNER_TEMP/source-hashes"
+          cabal build --offline --ghc-options="-fwrite-ide-info"
+          db="$PWD/dist-newstyle/packagedb/ghc-$(ghc --numeric-version)"
+          pkg=$(ghc-pkg --package-db="$db" field split id --simple-output)
+          test -n "$pkg"
+          find dist-newstyle -name '*.hie' | tee "$RUNNER_TEMP/hie-files"
+          grep 'Split.*hie$' "$RUNNER_TEMP/hie-files"
+          printf 'SPLIT_DB=%s\nSPLIT_ID=%s\n' "$db" "$pkg" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          printf 'module Main where\nimport Data.List.Split (splitOn)\nmain = print (splitOn "," "a,b")\n' > Main.hs
+          ghc -fno-code -package-db "$db" -package-id "$pkg" Main.hs
+      - name: Run the UI integration
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi
+      - name: Check dependency sources were preserved
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/externals/split-0.2.5.1"
+          sha256sum -c "$RUNNER_TEMP/source-hashes"
+      - name: Show checkpoints
+        if: always()
+        run: |
+          grep -E 'CHECK |^IDE started|^Edited Main.hs|^IDE stopped|^Haskell settings opened' build/test-results/testUi/TEST-HaskellUiTest.xml || true
+          df -h .
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integration-${{ github.sha }}
+          path: build/test-results/testUi/TEST-HaskellUiTest.xml
