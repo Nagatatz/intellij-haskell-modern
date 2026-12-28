@@ -5,6 +5,9 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("run/CabalRunConfiguration", ".withParameters(command.arguments(target, arguments))", ".withParameters(emptyList<String>())", "CabalIntegrationTest.testLaunchProperties"),
+    ("editor/HaskellCompletions", "return indent > raw.length - content.length", "return false", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/ToolchainAction", "takeIf { trusted(it) }", "takeIf { true }", "EditorIntegrationTest.testToolchainActionRequiresATrustedProject"),
     ("run/Cabal", "return nearestPackage", "return null", "CabalRunTest.exhaustiveThreeDirectoryModel"),
     ("run/Cabal", "row - 1, col - 1", "row, col - 1", "CabalRunTest.ghcLocationProperties"),
     ("editor/HaskellCompletions", "-> projectFields", "-> packageFields", "EditorSupportTest.cabalFieldBoundaries"),
@@ -29,7 +32,7 @@ for name, before, after, test in mutations:
         if not result.returncode or not report.exists():
             raise RuntimeError(test + result.stdout[-1200:] + result.stderr[-1200:])
         failure = ElementTree.parse(report).find(f"./testcase[@name='{method}']/failure")
-        assert failure is not None and failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure"), test
+        assert failure is not None and failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure", "junit.framework.AssertionFailedError", "junit.framework.ComparisonFailure"), (test, result.stdout[-1200:])
         print(f"KILLED: {name}: {before} -> {after} by {test}", flush=True)
     finally:
         source.write_text(original)
