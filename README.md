@@ -16,6 +16,10 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 - Quick Documentation from HLS, falling back to Hoogle with Hackage links when HLS has no docs
 <!-- Plugin description end -->
 
+## Hoogle のローカル検索
+
+Settings → Languages & Frameworks → Haskell で CLI を選び、必要なら実行環境内の `hoogle` へのパスを指定します。信頼済みプロジェクトで Hoogle ウィンドウの **Update local index** を押すと、`hoogle generate --local` をバックグラウンドで実行します。完了後に Enter で検索し直してください。IDE の進捗表示から中止できます。10分を超えるとタイムアウトします。
+
 ## 要件
 - IntelliJ IDEA 2026.1.4 以降（内蔵 LSP API が必要）
 - `haskell-language-server`（ghcup 推奨：`ghcup install hls`）、cabal、GHC
