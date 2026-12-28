@@ -1,3 +1,5 @@
+import com.intellij.driver.sdk.ui.components.elements.comboBox
+import com.intellij.driver.sdk.ui.components.elements.textField
 import com.intellij.driver.sdk.ui.components.elements.button
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
@@ -31,10 +33,7 @@ class HaskellUiTest {
             "haskell-modern",
             TestCase(IdeInfo.IdeaUltimate, LocalProjectInfo(project)).withVersion(version),
         )
-        val settings = Files.createDirectories(context.paths.configDir.resolve("options"))
         val tool = System.getenv("RUNNER_TEMP") + "/hoogle-test"
-        Files.writeString(settings.resolve("haskell-modern.xml"),
-            """<application><component name="HaskellModernSettings"><option name="hoogleMode" value="CLI"/><option name="hoogleCliPath" value="$tool"/></component></application>""")
         PluginConfigurator(context).installPluginFromPath(plugin)
         println("Installed ${plugin.fileName} for IDEA $version")
         context.runIdeWithDriver().useDriverAndCloseIde {
@@ -46,7 +45,13 @@ class HaskellUiTest {
                     openTreeSettingsSection("Languages & Frameworks", "Haskell")
                     waitOneText("HLS executable:")
                     println("Haskell settings opened")
-                    cancelButton.click()
+                    val backend = comboBox("//div[contains(@class, 'ComboBox') and contains(@accessiblename, 'Backend')]")
+                    backend.selectItemContains("hoogle CLI")
+                    val executable = textField("//div[contains(@class, 'TextField') and contains(@accessiblename, 'hoogle CLI')]")
+                    executable.text = tool
+                    println("CHECK Hoogle backend " + backend.getSelectedItem())
+                    check(executable.text == tool)
+                    okButton.click()
                     waitNotFound()
                 }
             }
