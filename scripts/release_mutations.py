@@ -6,8 +6,9 @@ from xml.etree import ElementTree
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
     ("run/CabalRunConfiguration", ".withParameters(command.arguments(target, arguments))", ".withParameters(emptyList<String>())", "CabalIntegrationTest.testLaunchProperties"),
-    ("editor/HaskellCompletions", "if (header.matchesAt(content, 0)) return true", "if (header.matchesAt(content, 0)) return false", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
-    ("editor/HaskellCompletions", "if (level >= depth) continue", 'if (content.startsWith("library ")) return false else if (level >= depth) continue', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/HaskellCompletions", "if (header.matchesAt(content, 0)) return null", 'if (header.matchesAt(content, 0)) return "library"', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/HaskellCompletions", "if (level >= depth) continue", 'if (content.startsWith("library ")) return "library" else if (level >= depth) continue', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/HaskellCompletions", '"flag" -> listOf("description", "default", "manual")', '"flag" -> componentFields', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("run/Cabal", "8 - visual % 8", "4 - visual % 4", "CabalRunTest.diagnosticOffsetsMatchExpandedPrefix"),
     ("editor/ToolchainAction", "takeIf { trusted(it) }", "takeIf { true }", "EditorIntegrationTest.testToolchainActionRequiresATrustedProject"),
     ("run/Cabal", "return nearestPackage", "return null", "CabalRunTest.exhaustiveThreeDirectoryModel"),
