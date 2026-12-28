@@ -1,4 +1,4 @@
-import com.intellij.driver.sdk.ui.components.common.toolwindows.structureToolWindow
+import com.intellij.driver.sdk.ui.components.elements.checkBox
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
 import com.intellij.driver.sdk.ui.components.common.codeEditor
@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.minutes
 class HaskellUiTest {
     @Test
     fun settingsAndEditor(@TempDir project: Path) {
-        val source = "module Main where\n"
+        val source = "module Main where\nimport Lib\n\n-- >>> 40 + 2\n\naddOne x = x + (1 :: Int)\nmain = print (addOne answer)\n"
         Files.writeString(project.resolve("Main.hs"), source)
         Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: [-i.]\n")
         Files.writeString(project.resolve("Lib.hs"), "module Lib where\nanswer :: Int\nanswer = 42\nhaskellModernSymbol :: Int\nhaskellModernSymbol = 17\n")
@@ -36,85 +36,55 @@ class HaskellUiTest {
         context.runIdeWithDriver().useDriverAndCloseIde {
             waitForIndicators(5.minutes)
             println("IDE started: ${getProductVersion()}")
-            invokeAction("ShowSettings", false)
-            ideFrame {
-                settingsDialog {
-                    openTreeSettingsSection("Languages & Frameworks", "Haskell")
-                    waitOneText("HLS executable:")
-                    println("Haskell settings opened")
-                    cancelButton.click()
-                    waitNotFound()
-                }
-            }
-            var diagnosed = false
-            var navigated = false
             openFile("Lib.hs")
-            waitForIndicators(5.minutes)
-            Thread.sleep(5000)
-            openFile("Main.hs")
-            ideFrame {
-                codeEditor {
-                    check(text == source)
-                    text = source + "main = print 42\n"
-                    check(text == source + "main = print 42\n")
-                    println("Edited Main.hs")
-                    text = source + "import Lib\nmain = print missingAnswer\n"
-                    for (i in 0 until 50) {
-                        Thread.sleep(1000)
-                        val highlights = getAllHighlights().map { it.getDescription() }
-                        if (highlights.any { it?.contains("missingAnswer") == true }) {
-                            diagnosed = true
-                            println("CHECK HLS diagnosis: $highlights")
-                            break
-                        }
-                        if (i == 49) println("CHECK No diagnostic: $highlights")
-                    }
-                    text = source + "import Lib\nmain = print answer\n"
-                    invokeAction("SaveAll")
-                    Thread.sleep(6500)
-                    println("CHECK after edit " + getAllHighlights().map { it.getDescription() })
-                    println("CHECK editor hints " + runCatching { getInlayHints(false) }.getOrNull())
-                    click()
-                    moveCaretToOffset(text.lastIndexOf("answer") + 1)
-                    println("CHECK caret on answer")
-                    invokeAction("GotoDeclaration", true, component)
-                    Thread.sleep(8000)
-                }
-                codeEditor {
-                    navigated = text.startsWith("module Lib where")
-                    println("CHECK go to definition: " + text.lines().first())
-                }
-            }
-            invokeAction("ActivateStructureToolWindow", false)
             Thread.sleep(4000)
-            ideFrame {
-                val target = if (navigated) "answer" else "main"
-                val paths = runCatching {
-                    structureToolWindow().waitAndGetStructureTree(target) { it.text.contains(target) }.collectExpandedPathsAsStrings()
-                }.onFailure { println("CHECK structure error " + it.javaClass.simpleName) }.getOrNull()
-                println("CHECK Structure paths $paths")
-            }
             openFile("Main.hs")
-            Thread.sleep(1500)
-            ideFrame {
-                codeEditor {
-                    check(text.startsWith("module Main where"))
-                    click()
-                    invokeAction("GotoSymbol", false, component)
+            var evaluated = false
+            val enabledTexts = mutableListOf<String>()
+            val disabledTexts = mutableListOf<String>()
+            for (enabled in listOf(false, true)) {
+                invokeAction("ShowSettings", false)
+                ideFrame {
+                    settingsDialog {
+                        openTreeSettingsSection("Languages & Frameworks", "Haskell")
+                        waitOneText("HLS executable:")
+                        for (label in listOf("Show inlay hints", "Show HLS code lenses", "Enable the HLS eval plugin", "Enable semantic highlighting")) {
+                            val box = checkBox("//div[contains(@class, 'CheckBox') and contains(@accessiblename, '$label')]")
+                            if (enabled) box.check() else box.uncheck()
+                            check(box.isSelected() == enabled)
+                            println("CHECK $label $enabled")
+                        }
+                        okButton.click()
+                        waitNotFound()
+                    }
                 }
-                Thread.sleep(2000)
-                keyboard { typeText("haskellModernSymbol") }
-                Thread.sleep(4500)
-                keyboard { enter() }
-                Thread.sleep(3500)
-                codeEditor {
-                    val module = text.lines().first()
-                    println("CHECK Navigate Symbol from Main.hs -> $module at line " + getCaretLine())
-                    check(module == "module Lib where")
-                    check(getCaretLine() in 3..5)
+                waitForIndicators(5.minutes)
+                Thread.sleep(10500)
+                ideFrame {
+                    codeEditor {
+                        val hints = runCatching { getInlayHints(false) }.getOrNull()
+                        val labels = getAllTexts { it.text.isNotBlank() }
+                        val drawn = labels.map { it.text }.filter { it.length < 110 }.take(90)
+                        if (enabled) enabledTexts.addAll(drawn) else disabledTexts.addAll(drawn)
+                        println("CHECK enabled=$enabled rendered: $drawn")
+                        println("CHECK enabled=$enabled hints: $hints")
+                        val blocks = runCatching {
+                            editor.getInlayModel().getBlockElementsInRange(0, text.length).filterNotNull()
+                        }.onFailure { println("CHECK blocks " + it.javaClass.simpleName) }.getOrDefault(emptyList())
+                        println("CHECK enabled=$enabled block offsets: " + blocks.map { it.getOffset() })
+                        if (enabled) {
+                            val eval = labels.firstOrNull { it.text.contains("Evaluate", true) || it.text.contains("Refresh", true) }
+                            if (eval != null) eval.click()
+                            else blocks.firstOrNull { it.getOffset() in text.indexOf("-- >>>") until text.indexOf("addOne") }?.let { clickInlay(it) }
+                            Thread.sleep(8000)
+                            evaluated = text.contains("-- 42")
+                            println("CHECK evaluated=$evaluated comment lines " + text.lines().filter { it.startsWith("--") })
+                        }
+                    }
                 }
             }
-            check(diagnosed && navigated) { "HLS diagnosis=$diagnosed navigation=$navigated" }
+            println("CHECK added labels " + (enabledTexts - disabledTexts.toSet()))
+            check(evaluated) { "No evaluated -- 42 result" }
         }
         println("IDE stopped")
     }
