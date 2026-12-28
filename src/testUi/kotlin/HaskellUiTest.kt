@@ -50,6 +50,8 @@ class HaskellUiTest {
                     waitNotFound()
                 }
             }
+            var diagnosed = false
+            var navigated = false
             openFile("Main.hs")
             ideFrame {
                 codeEditor {
@@ -62,6 +64,7 @@ class HaskellUiTest {
                         Thread.sleep(1000)
                         val highlights = getAllHighlights().map { it.getDescription() }
                         if (highlights.any { it?.contains("missingAnswer") == true }) {
+                            diagnosed = true
                             println("CHECK HLS diagnosis: $highlights")
                             break
                         }
@@ -75,6 +78,7 @@ class HaskellUiTest {
                     Thread.sleep(3000)
                 }
                 codeEditor {
+                    navigated = text.startsWith("module Lib where")
                     println("CHECK go to definition: " + text.lines().first())
                 }
             }
@@ -86,6 +90,7 @@ class HaskellUiTest {
                 check(ProcessBuilder(tool, "search", "--json", "--count=2", "map").start().inputStream.bufferedReader().readText().contains("map"))
                 println("CHECK Hoogle map lookup succeeded")
             }
+            check(diagnosed && navigated) { "HLS diagnosis=$diagnosed navigation=$navigated" }
         }
         println("IDE stopped")
     }

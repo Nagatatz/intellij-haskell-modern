@@ -16,14 +16,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Hoogle and HLS
+      - name: Install Hoogle and its local documentation
+        timeout-minutes: 6
         run: |
-          sudo apt-get update -qq
+          sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 update -qq
           sudo apt-get install -y --no-install-recommends hoogle ghc-doc
           printf '#!/bin/bash\nexport PATH=/usr/bin:$PATH\nexec hoogle "$@"\n' > "$RUNNER_TEMP/hoogle-test"
           chmod +x "$RUNNER_TEMP/hoogle-test"
           "$RUNNER_TEMP/hoogle-test" --version
-          ghcup install hls --set 2.14.0.0
+      - name: Install HLS 2.14
+        timeout-minutes: 5
+        run: ghcup install hls --set 2.14.0.0
+      - name: Install matching GHC 9.10.3
+        timeout-minutes: 8
+        run: |
           ghcup install ghc --set 9.10.3
           ghc --version
           haskell-language-server-9.10.3 --version
