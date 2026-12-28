@@ -71,6 +71,18 @@ class CabalRunTest {
         }
     }
 
+    @Test fun diagnosticOffsetsMatchExpandedPrefix() {
+        val seed = 12226
+        val random = Random(seed)
+        repeat(500) {
+            val tokens = List(random.nextInt(50)) { listOf("a", "λ", "𐐀", "\t", " ").random(random) }
+            val prefix = tokens.joinToString("")
+            val column = tokens.fold(0) { size, token -> if (token == "\t") (size / 8 + 1) * 8 else size + 1 }
+            val loc = checkNotNull(GhcLocation.parse("A.hs:1:${column + 1}:"))
+            assertEquals("seed=$seed prefix=$prefix", prefix.length, loc.sourceOffset(prefix + "missing"))
+        }
+    }
+
     @Test fun framesReplInput() {
         assertEquals(":{\nlet x = 1\n    y = 2\n:}\n", ReplInput.SELECTION.command("let x = 1\n    y = 2"))
         assertEquals(":load \"C:\\\\dir space\\\\A\\\"B.hs\"\n", ReplInput.LOAD.command("C:\\dir space\\A\"B.hs"))

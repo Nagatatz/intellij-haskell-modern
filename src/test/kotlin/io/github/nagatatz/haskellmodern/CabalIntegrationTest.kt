@@ -9,6 +9,8 @@ import io.github.nagatatz.haskellmodern.run.CabalCommand
 import io.github.nagatatz.haskellmodern.run.CabalRepl
 import io.github.nagatatz.haskellmodern.run.CabalRunConfiguration
 import io.github.nagatatz.haskellmodern.run.CabalRunType
+import io.github.nagatatz.haskellmodern.run.GhcHyperlink
+import io.github.nagatatz.haskellmodern.run.GhcLocation
 import com.intellij.util.execution.ParametersListUtil
 import org.jdom.Element
 import java.nio.file.Path
@@ -57,6 +59,20 @@ class CabalIntegrationTest : BasePlatformTestCase() {
                 assertEquals(trace, root, line.workingDirectory)
                 assertEquals(trace, expected, line.parametersList.list)
             }
+        }
+    }
+
+    fun testDiagnosticCaretWithTabs() {
+        val source = "module A where\n\tfoo = missing\n"
+        val file = myFixture.configureByText("A.hs", source)
+        val editor = myFixture.editor
+        editor.settings.setTabSize(4)
+        for (message in listOf("A.hs:2:15: error:", "A.hs:(2,15)-(3,1): error:")) {
+            editor.caretModel.moveToOffset(0)
+            val link = GhcHyperlink(file.virtualFile, checkNotNull(GhcLocation.parse(message)))
+            link.descriptor(project).navigateIn(editor)
+            assertEquals(message, source.indexOf("missing"), editor.caretModel.offset)
+            assertEquals(message, 10, editor.caretModel.logicalPosition.column)
         }
     }
 

@@ -9,16 +9,19 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.configurations.RunConfigurationBase
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.filters.Filter
-import com.intellij.execution.filters.OpenFileHyperlinkInfo
+import com.intellij.execution.filters.HyperlinkInfo
 import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.options.SettingsEditor
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.platform.eel.EelOsFamily
 import com.intellij.platform.eel.provider.EelProviderUtil
@@ -107,7 +110,7 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
                     val bin = executable.targetPath.substringBeforeLast('/').substringBeforeLast('\\')
                     line.withEnvironment("PATH", listOfNotNull(bin, env["PATH"]).joinToString(separator))
                 }
-                addConsoleFilters(GhcFilter(project, root))
+                addConsoleFilters(GhcFilter(root))
                 val handler = KillableColoredProcessHandler(line)
                 ProcessTerminatedListener.attach(handler)
                 if (command == CabalCommand.REPL) project.service<CabalRepl>().attach(handler)
@@ -147,7 +150,22 @@ private class CabalEditor : SettingsEditor<CabalRunConfiguration>() {
     }
 }
 
-internal class GhcFilter(private val project: Project, private val root: Path) : Filter {
+internal class GhcHyperlink(private val file: VirtualFile, private val location: GhcLocation) : HyperlinkInfo {
+    // Read the current document on click, not while filtering every console line.
+    fun descriptor(project: Project): OpenFileDescriptor {
+        val doc = FileDocumentManager.getInstance().getDocument(file)
+        if (doc == null || location.line >= doc.lineCount) return OpenFileDescriptor(project, file)
+        val start = doc.getLineStartOffset(location.line)
+        val text = doc.charsSequence.subSequence(start, doc.getLineEndOffset(location.line))
+        return OpenFileDescriptor(project, file, start + location.sourceOffset(text))
+    }
+
+    override fun navigate(project: Project) {
+        if (file.isValid) descriptor(project).navigate(true)
+    }
+}
+
+internal class GhcFilter(private val root: Path) : Filter {
     override fun applyFilter(line: String, entireLength: Int): Filter.Result? {
         val location = GhcLocation.parse(line) ?: return null
         val path = try {
@@ -160,7 +178,7 @@ internal class GhcFilter(private val project: Project, private val root: Path) :
         val offset = entireLength - line.length
         return Filter.Result(
             offset + location.range.first, offset + location.range.last + 1,
-            OpenFileHyperlinkInfo(project, file, location.line, location.column),
+            GhcHyperlink(file, location),
         )
     }
 }

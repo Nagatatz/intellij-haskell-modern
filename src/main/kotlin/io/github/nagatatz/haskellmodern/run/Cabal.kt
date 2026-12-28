@@ -43,14 +43,28 @@ internal object CabalProject {
 }
 
 internal data class GhcLocation(val path: String, val line: Int, val column: Int, val range: IntRange) {
+    /** GHC counts Unicode characters with eight-column tab stops. Documents use UTF-16 offsets. */
+    fun sourceOffset(sourceLine: CharSequence): Int {
+        var offset = 0
+        var visual = 0
+        while (offset < sourceLine.length && visual < column) {
+            val ch = Character.codePointAt(sourceLine, offset)
+            visual += if (ch == '\t'.code) 8 - visual % 8 else 1
+            offset += Character.charCount(ch)
+        }
+        return offset
+    }
+
     companion object {
-        private val LOCATION = Regex("""^\s*(.+?\.(?:hs-boot|hsig|hsc|lhs|hs|cabal)):(\d+):(\d+)(?=[:-]|\s|$)""")
+        private val LOCATION = Regex(
+            """^\s*(.+?\.(?:hs-boot|hsig|hsc|lhs|hs|cabal)):(?:(\d+):(\d+)|\((\d+),(\d+)\))(?=[:-]|\s|$)""",
+        )
 
         fun parse(text: String): GhcLocation? {
             val match = LOCATION.find(text) ?: return null
-            val (path, line, column) = match.destructured
-            val row = line.toIntOrNull()?.takeIf { it > 0 } ?: return null
-            val col = column.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val (path, line, column, rangeLine, rangeColumn) = match.destructured
+            val row = line.ifEmpty { rangeLine }.toIntOrNull()?.takeIf { it > 0 } ?: return null
+            val col = column.ifEmpty { rangeColumn }.toIntOrNull()?.takeIf { it > 0 } ?: return null
             return GhcLocation(path, row - 1, col - 1, match.groups[1]!!.range.first..match.range.last)
         }
     }
