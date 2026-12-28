@@ -79,7 +79,12 @@ internal object CabalResults {
             val deeper = next.length - next.trimStart().length > indent
             val match = (if (summary == null) tasty else spec).matchEntire(value)
             val pending = summary != null && deeper && next.trimStart().startsWith("# PENDING:")
-            if (match == null && deeper && !pending) {
+            // A group label may itself end in a status. Look for a child result before treating
+            // the indented block as diagnostics (tasty) or a pending reason (Hspec).
+            val group = deeper && !pending && (match == null || summary != null ||
+                lines.subList(i + 1, lines.size).asSequence().takeWhile { it.length - it.trimStart().length > indent }
+                    .any { tasty.matches(it.trimStart()) })
+            if (group) {
                 if (groups.size >= 64) return emptyList()
                 groups.add(indent to value)
                 continue

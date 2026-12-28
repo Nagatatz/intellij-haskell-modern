@@ -28,14 +28,16 @@ class HlsCompatibilityTest {
         val name = "haskell-language-server-9.10.3"
         val real = login.resolve(name).apply { writeText(""); setExecutable(true) }
         val other = ide.resolve(name).apply { writeText(""); setExecutable(true) }
-        fun find(path: String) = HlsLocator.searchPath(path, name, false, ::located)?.exe
+        fun find(path: String) = HlsLocator.searchPath(path, name, false, folder.root.path, ::located)?.exe?.normalize()
         assertEquals(real.toPath(), find("$bin:$login"))
         assertEquals(other.toPath(), find("$ide:$login"))
         assertNull(find(bin.toString()))
+        assertEquals(real.toPath(), find("$bin:./login:$ide"))
+        assertEquals(other.toPath(), find("ide:login"))
         val preferred = bin.resolve(name).apply { writeText(""); setExecutable(true) }
         assertEquals(preferred.toPath(), find("$bin:$login"))
         val windows = mutableListOf<String>()
-        HlsLocator.searchPath("C:\\ghcup;D:\\tools", name, true) { windows.add(it); null }
+        HlsLocator.searchPath("C:\\ghcup;D:\\tools", name, true, "C:\\app") { windows.add(it); null }
         assertEquals(listOf("C:\\ghcup\\$name.exe", "D:\\tools\\$name.exe"), windows)
     }
 
