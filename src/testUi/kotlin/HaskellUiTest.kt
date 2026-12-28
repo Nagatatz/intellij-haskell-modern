@@ -23,7 +23,7 @@ class HaskellUiTest {
     fun settingsAndEditor(@TempDir project: Path) {
         val source = "module Main where\n"
         Files.writeString(project.resolve("Main.hs"), source)
-        Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: ["-i."]\n")
+        Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: [-i.]\n")
         Files.writeString(project.resolve("Lib.hs"), "module Lib where\nanswer :: Int\nanswer = 42\n")
         val version = checkNotNull(System.getProperty("ide.test.version"))
         val plugin = Path.of(checkNotNull(System.getProperty("path.to.build.plugin")))
