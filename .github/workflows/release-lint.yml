@@ -1,0 +1,29 @@
+name: Check release tooling
+on:
+  push:
+    branches: [test/17-workflow-lint]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Inspect real GHC diagnostic columns and optional tools
+        run: |
+          set -eu
+          ghc --version
+          printf 'module A where\n\tfoo = missing\n' > A.hs
+          if ghc -fno-code -fdiagnostics-color=never A.hs >ghc.log 2>&1; then exit 1; fi
+          cat ghc.log
+          grep -F 'A.hs:2:15:' ghc.log
+          if command -v haskell-language-server-wrapper; then
+            haskell-language-server-wrapper --version
+            haskell-language-server-wrapper --probe-tools
+          fi
+          if command -v hoogle; then hoogle --version; fi
+      - run: shellcheck scripts/release.sh
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/verify.yml
