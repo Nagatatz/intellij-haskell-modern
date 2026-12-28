@@ -6,7 +6,10 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.codeInsight.template.TemplateActionContext
 import com.intellij.codeInsight.template.TemplateContextType
+import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.Document
+import io.github.nagatatz.haskellmodern.hackage.CabalDependencies
+import io.github.nagatatz.haskellmodern.hackage.HackageCatalog
 import com.intellij.openapi.project.DumbAware
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
 import io.github.nagatatz.haskellmodern.cabal.CabalLexer
@@ -141,6 +144,17 @@ class HaskellCompletions : CompletionContributor(), DumbAware {
         val text = doc.charsSequence
         val choices = when (file.fileType) {
             CabalFileType -> {
+                val index = file.project.service<HackageCatalog>().index
+                if (file.name.endsWith(".cabal") && index.size > 0) {
+                    val prefix = CabalDependencies.prefix(doc, offset)
+                    if (prefix != null) {
+                        val packages = result.withPrefixMatcher(prefix)
+                        for (pkg in index.search(prefix)) {
+                            packages.addElement(LookupElementBuilder.create(pkg.name).withTypeText(pkg.number))
+                        }
+                        return
+                    }
+                }
                 val line = doc.getLineNumber(offset)
                 val before = text.subSequence(doc.getLineStartOffset(line), offset).toString()
                 val section = Suggestions.enclosingSection(doc, line, before.length - before.trimStart().length) ?: return
