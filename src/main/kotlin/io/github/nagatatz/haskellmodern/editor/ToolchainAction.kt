@@ -55,15 +55,22 @@ internal object Toolchain {
     }
 }
 
-class ToolchainAction : DumbAwareAction() {
+open class ToolchainAction : DumbAwareAction() {
+    protected open fun trusted(project: Project) = TrustedProjects.isProjectTrusted(project)
+
+    private fun eligible(e: AnActionEvent) = e.project?.takeIf { trusted(it) }
+
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = e.project?.let { TrustedProjects.isProjectTrusted(it) } == true
+        e.presentation.isEnabledAndVisible = eligible(e) != null
     }
 
     override fun actionPerformed(e: AnActionEvent) {
-        val current = e.project?.takeIf { TrustedProjects.isProjectTrusted(it) } ?: return
+        eligible(e)?.let(::probe)
+    }
+
+    protected open fun probe(current: Project) {
         object : Task.Backgroundable(current, "Checking Haskell tools", true) {
             private val reports = mutableListOf<String>()
 
