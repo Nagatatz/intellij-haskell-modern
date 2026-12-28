@@ -100,6 +100,15 @@ class EditorIntegrationTest : BasePlatformTestCase() {
         assertEquals(1, starts)
     }
 
+    fun testCompletionResumesAfterIndentedProse() {
+        for (content in listOf("library {", "if flag(example) {", "{", "  example: {", "executable a {")) {
+            val before = "description:\n  $content\n"
+            complete("demo.cabal", before + "synops<caret>", "synopsis: ", before + "synopsis: ")
+        }
+        val text = "description: notes\n\n  -- comment\n  library {\nlibrary\n  "
+        complete("demo.cabal", text + "build-dep<caret>", "build-depends: ", text + "build-depends: ")
+    }
+
     fun testPragmaCompletion() {
         complete("Main.hs", "{-# LANGUAGE OverloadedStr<caret> #-}", "OverloadedStrings", "{-# LANGUAGE OverloadedStrings #-}")
         complete("Main.hs", "{-# OPTIONS_GHC -Wno-unused-im<caret> #-}", "-Wno-unused-imports", "{-# OPTIONS_GHC -Wno-unused-imports #-}")
