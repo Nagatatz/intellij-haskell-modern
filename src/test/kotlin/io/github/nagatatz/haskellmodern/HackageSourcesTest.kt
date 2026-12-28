@@ -36,6 +36,27 @@ class HackageSourcesTest {
         }
     }
 
+    @Test fun remoteDestinationHasNoSideEffects() {
+        val pkg = PackageVersion("lib", listOf(1))
+        for (selectedLocal in listOf(true, false)) for (resolvedLocal in listOf(true, false)) {
+            val parent = folder.newFolder().toPath().toRealPath()
+            val selected = parent.resolve(".")
+            val local = { path: java.nio.file.Path ->
+                when (path) {
+                    selected -> selectedLocal
+                    parent -> resolvedLocal
+                    else -> error("unexpected destination $path")
+                }
+            }
+            if (selectedLocal && resolvedLocal) {
+                assertEquals(parent, SourceDownload.prepare(selected, pkg, local).directory.parent)
+            } else {
+                assertThrows(IllegalArgumentException::class.java) { SourceDownload.prepare(selected, pkg, local) }
+                assertEquals(0L, Files.list(parent).use { it.count() })
+            }
+        }
+    }
+
     @Test fun pathsStayInsideEachDownload() {
         // Both source types and all eight subsets of three possible file locations.
         val parent = folder.root.toPath()

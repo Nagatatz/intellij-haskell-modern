@@ -53,6 +53,23 @@ class HackageEditorTest : BasePlatformTestCase() {
         assertFalse(CabalDependencies.add(project, doc, 0, pkg))
     }
 
+    fun testEveryCaretLineAroundStanzaBoundary() {
+        val first = "library\n  build-depends: base"
+        val last = "executable app\n  main-is: Main.hs\n  build-depends: base"
+        val before = "$first\n\n-- CLI dependencies\n   \n  -- note\n$last\n"
+        for (line in before.lines().indices) {
+            myFixture.configureByText("demo.cabal", before)
+            val changed = CabalDependencies.add(project, myFixture.editor.document, line, pkg)
+            val expected = when (line) {
+                0, 1 -> before.replaceFirst("base", "${pkg.dependency}, base")
+                6, 7, 8 -> before.replace(last, last.replace("base", "${pkg.dependency}, base"))
+                else -> before
+            }
+            assertEquals("line=$line", expected != before, changed)
+            myFixture.checkResult(expected)
+        }
+    }
+
     fun testStanzaAndUndo() {
         val before = "library\n  build-depends: text\nexecutable app\n  build-depends:\n    base,\n    bytestring\n  main-is: Main.hs"
         val file = myFixture.configureByText("demo.cabal", before)
