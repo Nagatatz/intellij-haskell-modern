@@ -24,6 +24,7 @@ internal object Toolchain {
         name: String,
         located: HlsLocator.Located?,
         configured: String = "",
+        candidate: ((String) -> HlsLocator.Located?)? = null,
         execute: (HlsLocator.Located, String) -> ProcessOutput,
     ): String = buildString {
         appendLine(name)
@@ -56,6 +57,9 @@ internal object Toolchain {
             if (output.exitCode != 0) appendLine("Exit code: " + output.exitCode)
             for (text in listOf(output.stdout, output.stderr)) {
                 if (text.isNotBlank()) appendLine(text.trim().take(8000))
+            }
+            if (argument == "--probe-tools" && candidate != null) {
+                appendLine(HlsCompatibility.check(output, candidate, execute))
             }
         }
     }
@@ -91,10 +95,13 @@ open class ToolchainAction : DumbAwareAction() {
                     } catch (_: InvalidPathException) {
                         null
                     }
-                    reports.add(Toolchain.report(name, located, configured) { tool, argument ->
+                    reports.add(Toolchain.report(name, located, configured, { candidate ->
+                        located?.let { HlsLocator.wrapperCandidate(current, it, candidate) }
+                    }) { tool, argument ->
                         indicator.checkCanceled()
                         val command = GeneralCommandLine(tool.exe.toString()).withParameters(argument)
                             .withCharset(Charsets.UTF_8)
+                        if (located != null) HlsLocator.configurePath(current, located, command)
                         current.basePath?.let { command.withWorkingDirectory(Path.of(it)) }
                         CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 10_000, true)
                     })
