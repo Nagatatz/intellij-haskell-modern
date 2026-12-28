@@ -6,7 +6,9 @@ import com.intellij.codeInsight.completion.CompletionResultSet
 import com.intellij.codeInsight.lookup.LookupElementBuilder
 import com.intellij.codeInsight.template.TemplateActionContext
 import com.intellij.codeInsight.template.TemplateContextType
+import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.DumbAware
+import io.github.nagatatz.haskellmodern.cabal.CabalLexer
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellTokenTypes
@@ -56,6 +58,22 @@ internal object Suggestions {
         return Choices(prefix, fields.map { "$it: " })
     }
 
+    private val header = Regex("""[a-zA-Z][a-zA-Z-]*[ \t]*:""")
+
+    /** Cabal field values can continue over blank lines, comments and other values. */
+    fun continuesValue(doc: Document, line: Int, indent: Int): Boolean {
+        if (indent == 0) return false
+        for (i in line - 1 downTo 0) {
+            val raw = doc.charsSequence.subSequence(doc.getLineStartOffset(i), doc.getLineEndOffset(i))
+            val content = raw.trimStart()
+            if (content.isEmpty() || content.startsWith("--")) continue
+            if (header.matchesAt(content, 0)) return indent > raw.length - content.length
+            val word = content.takeWhile { !it.isWhitespace() }.toString().lowercase()
+            if (word in CabalLexer.SECTIONS || word in CabalLexer.CONDITIONALS) return false
+        }
+        return false
+    }
+
     fun pragma(beforeCaret: String): Choices? {
         val (kind, body) = pragma.matchEntire(beforeCaret)?.destructured ?: return null
         val prefix = body.takeLastWhile { it.isLetterOrDigit() || it == '-' }
@@ -75,8 +93,10 @@ class HaskellCompletions : CompletionContributor(), DumbAware {
         val choices = when (file.fileType) {
             CabalFileType -> {
                 val line = doc.getLineNumber(offset)
+                val before = text.subSequence(doc.getLineStartOffset(line), offset).toString()
+                if (Suggestions.continuesValue(doc, line, before.length - before.trimStart().length)) return
                 Suggestions.cabal(
-                    file.name, text.subSequence(doc.getLineStartOffset(line), offset).toString(),
+                    file.name, before,
                     text.subSequence(offset, doc.getLineEndOffset(line)).toString(),
                 )
             }
