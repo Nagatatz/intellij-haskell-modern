@@ -17,7 +17,14 @@ internal enum class CabalCommand {
             }
             add(target.trim())
         }
-        addAll(ParametersListUtil.parse(extra))
+        val args = ParametersListUtil.parse(extra)
+        val options = args.takeWhile { it != "--" }
+        if (this@CabalCommand == TEST && options.none {
+                it.substringBefore('=') in listOf("--test-show-details", "--show-details")
+            }) {
+            add("--test-show-details=always")
+        }
+        addAll(args)
     }
 }
 
