@@ -52,6 +52,8 @@ ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの�
 ## 設定
 Settings → Languages & Frameworks → Haskell
 
+インレイヒントとコードレンズは個別に切り替えられます。切り替え時は HLS を再起動します。型シグネチャと `-- >>>` の評価には対応する HLS とコードレンズの有効化が必要です。eval は設定で無効にでき、追加 JSON の値があればそちらを優先します。信頼できるコードだけを評価してください。構造ビューと Navigate → Symbol は内蔵 LSP の応答を利用します。
+
 設計は [docs/DESIGN.md](docs/DESIGN.md) を参照。
 
 ## Cabal の実行と REPL
