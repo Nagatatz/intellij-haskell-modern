@@ -1,3 +1,4 @@
+import com.intellij.driver.sdk.ui.components.elements.button
 import com.intellij.driver.sdk.invokeAction
 import com.intellij.driver.sdk.openFile
 import com.intellij.driver.sdk.ui.components.common.codeEditor
@@ -22,12 +23,18 @@ class HaskellUiTest {
     fun settingsAndEditor(@TempDir project: Path) {
         val source = "module Main where\n"
         Files.writeString(project.resolve("Main.hs"), source)
+        Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: ["-i."]\n")
+        Files.writeString(project.resolve("Lib.hs"), "module Lib where\nanswer :: Int\nanswer = 42\n")
         val version = checkNotNull(System.getProperty("ide.test.version"))
         val plugin = Path.of(checkNotNull(System.getProperty("path.to.build.plugin")))
         val context = Starter.newContext(
             "haskell-modern",
             TestCase(IdeInfo.IdeaUltimate, LocalProjectInfo(project)).withVersion(version),
         )
+        val settings = Files.createDirectories(context.paths.configDir.resolve("options"))
+        val tool = System.getenv("RUNNER_TEMP") + "/hoogle-test"
+        Files.writeString(settings.resolve("haskell-modern.xml"),
+            """<application><component name="HaskellModernSettings"><option name="hoogleMode" value="CLI"/><option name="hoogleCliPath" value="$tool"/></component></application>""")
         PluginConfigurator(context).installPluginFromPath(plugin)
         println("Installed ${plugin.fileName} for IDEA $version")
         context.runIdeWithDriver().useDriverAndCloseIde {
@@ -50,6 +57,34 @@ class HaskellUiTest {
                     text = source + "main = print 42\n"
                     check(text == source + "main = print 42\n")
                     println("Edited Main.hs")
+                    text = source + "import Lib\nmain = print missingAnswer\n"
+                    for (i in 0 until 50) {
+                        Thread.sleep(1000)
+                        val highlights = getAllHighlights().map { it.getDescription() }
+                        if (highlights.any { it?.contains("missingAnswer") == true }) {
+                            println("CHECK HLS diagnosis: $highlights")
+                            break
+                        }
+                        if (i == 49) println("CHECK No diagnostic: $highlights")
+                    }
+                    text = source + "import Lib\nmain = print answer\n"
+                    invokeAction("SaveAll")
+                    Thread.sleep(3500)
+                    moveCaretToOffset(text.lastIndexOf("answer") + 1)
+                    invokeAction("GotoDeclaration", false)
+                    Thread.sleep(3000)
+                }
+                codeEditor {
+                    println("CHECK go to definition: " + text.lines().first())
+                }
+            }
+            invokeAction("ActivateHoogleToolWindow", false)
+            ideFrame {
+                button("Update local index").click()
+                waitOneText("Local index updated")
+                println("CHECK Hoogle window generated the local index")
+                check(ProcessBuilder(tool, "search", "--json", "--count=2", "map").start().inputStream.bufferedReader().readText().contains("map"))
+                println("CHECK Hoogle map lookup succeeded")
                 }
             }
         }

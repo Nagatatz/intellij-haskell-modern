@@ -1,0 +1,42 @@
+name: Local HLS and Hoogle in the IDE
+on:
+  push:
+    branches: [test/16-real-tools]
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Hoogle and HLS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends hoogle ghc-doc
+          printf '#!/bin/bash\nexport PATH=/usr/bin:$PATH\nexec hoogle "$@"\n' > "$RUNNER_TEMP/hoogle-test"
+          chmod +x "$RUNNER_TEMP/hoogle-test"
+          "$RUNNER_TEMP/hoogle-test" --version
+          ghcup install hls --set 2.14.0.0
+          ghcup install ghc --set 9.10.3
+          ghc --version
+          haskell-language-server-9.10.3 --version
+          df -h .
+      - name: Run the UI integration
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi
+      - name: Show checkpoints
+        if: always()
+        run: |
+          grep -E 'CHECK |^IDE started|^Edited Main.hs|^IDE stopped|^Haskell settings opened' build/test-results/testUi/TEST-HaskellUiTest.xml || true
+          df -h .
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integration-${{ github.sha }}
+          path: build/test-results/testUi/TEST-HaskellUiTest.xml
