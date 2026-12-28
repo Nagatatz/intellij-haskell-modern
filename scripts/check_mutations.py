@@ -5,12 +5,14 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("hackage/CabalDependencies", "editing && header.text.startsWith", "false && header.text.startsWith", "HackageEditorTest.testSharedAndContinuedFields"),
+    ("hackage/CabalDependencies", "editing = false", "editing = true", "HackageEditorTest.testCompletionFromLocalIndex"),
     ("hackage/HackageIndex", "a[i] > b[i]", "a[i] < b[i]", "HackageIndexTest.allVersionSubsets"),
     ("hackage/HackageIndex", "a.size > b.size", "a.size < b.size", "HackageIndexTest.allVersionSubsets"),
     ("hackage/HackageIndex", ".take(limit)", "", "HackageIndexTest.randomPrefixSearch"),
     ("hackage/HackageIndex", "toLong() + 1", "toLong() + 2", "HackageIndexTest.offlineRevisionsAndRanges"),
     ("hackage/CabalDependencies", "if (section.dependencies.any { it.contains(pkg.name) })", "if (false)", "HackageEditorTest.testRejectUncertainAndDuplicateEdits"),
-    ("hackage/CabalDependencies", 'if (key == "import") return null', "", "HackageEditorTest.testRejectUncertainAndDuplicateEdits"),
+    ("hackage/CabalDependencies", 'if (editing && key == "import") return null', "", "HackageEditorTest.testRejectUncertainAndDuplicateEdits"),
     ("hackage/CabalDependencies", "previous.isEmpty() || previous.endsWith(',')", "true", "HackageEditorTest.testCompletionFromLocalIndex"),
     ("hackage/CabalDependencies", "line downTo 0", "0..line", "HackageEditorTest.testStanzaAndUndo"),
 ]
