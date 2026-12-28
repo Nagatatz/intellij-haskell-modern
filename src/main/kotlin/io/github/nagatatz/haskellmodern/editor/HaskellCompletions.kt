@@ -9,6 +9,7 @@ import com.intellij.codeInsight.template.TemplateContextType
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.DumbAware
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
+import io.github.nagatatz.haskellmodern.cabal.CabalLexer
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellTokenTypes
 
@@ -22,8 +23,8 @@ internal object Suggestions {
         "synopsis", "description", "category", "build-type", "extra-source-files", "data-files", "homepage",
     )
     private val componentFields = listOf(
-        "import", "main-is", "type", "hs-source-dirs", "build-depends", "build-tool-depends",
-        "exposed-modules", "other-modules", "default-language", "default-extensions", "other-extensions",
+        "import", "hs-source-dirs", "build-depends", "build-tool-depends",
+        "other-modules", "default-language", "default-extensions", "other-extensions",
         "ghc-options", "cpp-options", "buildable", "autogen-modules", "extra-libraries",
     )
     private val extensions = listOf(
@@ -44,35 +45,54 @@ internal object Suggestions {
 
     data class Choices(val prefix: String, val items: List<String>)
 
-    fun cabal(name: String, line: String, following: String): Choices? {
-        if (name == "cabal.project.freeze") return null
+    fun cabal(name: String, line: String, following: String, section: String = ""): Choices? {
         val prefix = line.trimStart()
         if (!field.matches(prefix) || following.isNotBlank()) return null
-        val fields = when {
-            name == "cabal.project" || name == "cabal.project.local" -> projectFields
-            !name.endsWith(".cabal") -> return null
-            line == prefix -> packageFields
-            else -> componentFields
+        val fields = if (name == "cabal.project" || name == "cabal.project.local") {
+            when (section) {
+                "" -> projectFields
+                "source-repository-package" -> listOf("type", "location", "tag", "branch", "subdir")
+                "package" -> listOf("flags", "tests", "benchmarks", "optimization", "ghc-options")
+                "repository" -> listOf("url", "secure", "root-keys", "key-threshold")
+                else -> return null
+            }
+        } else {
+            if (!name.endsWith(".cabal")) return null
+            when (section) {
+                "" -> packageFields
+                "library" -> componentFields + listOf("exposed-modules", "exposed", "visibility")
+                "executable" -> componentFields + "main-is"
+                "test-suite", "benchmark" -> componentFields + listOf("main-is", "type")
+                "foreign-library" -> componentFields + listOf("type", "options")
+                "common" -> componentFields
+                "flag" -> listOf("description", "default", "manual")
+                "source-repository" -> listOf("type", "location", "module", "branch", "tag", "subdir")
+                "custom-setup" -> listOf("setup-depends")
+                else -> return null
+            }
         }
         return Choices(prefix, fields.map { "$it: " })
     }
 
     private val header = Regex("""[a-zA-Z][a-zA-Z0-9-]*[ \t]*:""")
 
-    /** Follow only indentation ancestors. Prose inside a field may resemble a stanza or a field. */
-    fun continuesValue(doc: Document, line: Int, indent: Int): Boolean {
+    /** Empty for top-level fields, null for values or unsupported nesting. Only follow indentation ancestors. */
+    fun enclosingSection(doc: Document, line: Int, indent: Int): String? {
+        if (indent == 0) return ""
         var depth = indent
         for (i in line - 1 downTo 0) {
-            if (depth == 0) break
             val raw = doc.charsSequence.subSequence(doc.getLineStartOffset(i), doc.getLineEndOffset(i))
             val content = raw.trimStart()
             if (content.isEmpty() || content.startsWith("--")) continue
             val level = raw.length - content.length
             if (level >= depth) continue
-            if (header.matchesAt(content, 0)) return true
+            if (header.matchesAt(content, 0)) return null
+            val word = content.takeWhile { !it.isWhitespace() }.toString().lowercase()
+            if (level == 0) return word
+            if (word !in CabalLexer.CONDITIONALS) return null
             depth = level
         }
-        return false
+        return null
     }
 
     fun pragma(beforeCaret: String): Choices? {
@@ -95,10 +115,10 @@ class HaskellCompletions : CompletionContributor(), DumbAware {
             CabalFileType -> {
                 val line = doc.getLineNumber(offset)
                 val before = text.subSequence(doc.getLineStartOffset(line), offset).toString()
-                if (Suggestions.continuesValue(doc, line, before.length - before.trimStart().length)) return
+                val section = Suggestions.enclosingSection(doc, line, before.length - before.trimStart().length) ?: return
                 Suggestions.cabal(
                     file.name, before,
-                    text.subSequence(offset, doc.getLineEndOffset(line)).toString(),
+                    text.subSequence(offset, doc.getLineEndOffset(line)).toString(), section,
                 )
             }
             HaskellFileType -> {
