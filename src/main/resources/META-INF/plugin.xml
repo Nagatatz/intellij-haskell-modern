@@ -75,6 +75,13 @@
     </applicationListeners>
 
     <actions>
+        <action id="Haskell.LoadHackageIndex" class="io.github.nagatatz.haskellmodern.hackage.LoadHackageIndexAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+        <action id="Haskell.AddDependency" class="io.github.nagatatz.haskellmodern.hackage.AddDependencyAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
         <action id="Haskell.Toolchain" class="io.github.nagatatz.haskellmodern.editor.ToolchainAction">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
