@@ -2,6 +2,8 @@
 import hashlib
 import io
 import re
+import subprocess
+import tempfile
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -18,6 +20,18 @@ def check_archive(archive):
         raise ValueError("Duplicate entries or broken CRC")
 
 
+def check_provider(data):
+    # Parse the class file without loading or executing the plugin.
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "HlsIntegrationProvider.class"
+        path.write_bytes(data)
+        result = subprocess.run(["javap", "-c", str(path)], capture_output=True, timeout=30)
+    expected = ENTRY.removesuffix(".class").replace("/", ".").encode()
+    if (result.returncode != 0 or b"class " + expected + b" " not in result.stdout
+            or b" void fileOpened(" not in result.stdout):
+        raise ValueError("Missing or invalid HLS provider implementation")
+
+
 def verify(directory, version):
     archive = directory / f"{NAME}-{version}.zip"
     if list(directory.glob("*.zip")) != [archive]:
@@ -31,15 +45,14 @@ def verify(directory, version):
             with ZipFile(io.BytesIO(package.read(path))) as jar:
                 check_archive(jar)
                 if DESCRIPTOR in jar.namelist():
-                    if not jar.read(ENTRY).startswith(b"\xca\xfe\xba\xbe"):
-                        raise ValueError(f"Invalid class in {path}")
-                    descriptors.append(ElementTree.fromstring(jar.read(DESCRIPTOR)))
+                    descriptors.append((ElementTree.fromstring(jar.read(DESCRIPTOR)), jar.read(ENTRY)))
     if len(descriptors) != 1:
         raise ValueError("Expected one plugin descriptor")
-    plugin = descriptors[0]
+    plugin, provider = descriptors[0]
     if (plugin.tag != "idea-plugin" or plugin.findtext("id") != PLUGIN_ID
             or plugin.findtext("version") != version):
         raise ValueError("Unexpected plugin ID or version")
+    check_provider(provider)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     checksum = f"{digest}  {archive.name}\n"
     archive.with_suffix(".zip.sha256").write_text(checksum, encoding="ascii")
