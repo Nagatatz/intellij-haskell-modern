@@ -1,11 +1,19 @@
 # Haskell Modern (IntelliJ plugin)
 
+## GitHub Release からのインストール
+
+[0.1.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.1.0) の `intellij-haskell-modern-0.1.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
+
+署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.1.0.md) を参照してください。
+
 <!-- Plugin description -->
 Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Haskell plugin and rebuilt on today's tooling:
 
 - Haskell and Cabal file types with syntax highlighting, commenting and brace matching
 - Haskell Language Server via the built-in IntelliJ LSP client: diagnostics, completion, navigation, rename, formatting (ormolu / fourmolu / stylish-haskell, cabal-gild / cabal-fmt), hlint code actions
-- Works with local, WSL and Dev Container projects; HLS is detected from PATH or ghcup
+- HLS detection via PATH or ghcup. WSL and Dev Container paths still need end-to-end testing.
+- Cabal run configurations, GHC error links, interactive REPL actions and toolchain diagnostics
+- Cabal and pragma completion, plus Haskell live templates
 - Hoogle tool window and *Search Hoogle* action (Alt+Shift+H) using the Hoogle JSON API, a custom Hoogle server, or a local `hoogle` CLI
 - Quick Documentation from HLS, falling back to Hoogle with Hackage links when HLS has no docs
 <!-- Plugin description end -->
@@ -40,7 +48,12 @@ ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの�
 
 [Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。IDE 実機での動作、署名、Marketplace 公開は別途確認します。
 
-Settings → Plugins → ⚙ → Install Plugin from Disk… で `intellij-haskell-modern-0.1.0.zip` を選びます。
+### メンテナー向けの配布手順
+
+版と CHANGELOG、`docs/releases/v<版>.md` を更新し、main の Verify plugin が成功してから、クリーンな同一コミット上で GitHub CLI、JDK 21、Python 3、sha256sum を使います。
+
+1. `scripts/release.sh` で main の SHA、push 実行の成功、成果物名、ZIP の版と SHA-256 を検査します。この段階で GitHub への書き込みはありません。
+2. `scripts/release.sh --publish` でもう一度検査し、新規タグと GitHub のプレリリースを作成します。既存タグは上書きしません。配布後にタグの SHA と再ダウンロードした2ファイルを照合します。途中で止まった場合は該当タグと Release の状態を調べてください。
 
 ## 設定
 Settings → Languages & Frameworks → Haskell
