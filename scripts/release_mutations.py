@@ -5,6 +5,8 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("editor/HaskellCompletions", "if (end > start) context.document.deleteString(start, end)", "if (end > start) Unit", "EditorIntegrationTest.testPragmaCompletionWithinWords"),
+    ("editor/HaskellCompletions", "if (!text.startsWith('{')", "if (depth == 0 && !text.startsWith('{')", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("editor/HaskellCompletions", "if (insideExplicitSection(doc, line)) return null", "", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("editor/ToolchainAction", "if (configured.isNotBlank())", "if (false)", "EditorSupportTest.configuredPathFailureIsDistinctFromAutomaticLookup"),
     ("run/CabalRunConfiguration", ".withParameters(command.arguments(target, arguments))", ".withParameters(emptyList<String>())", "CabalIntegrationTest.testLaunchProperties"),
