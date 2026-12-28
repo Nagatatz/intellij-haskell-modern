@@ -25,6 +25,7 @@ object HlsConfig {
             addProperty("codeActionsOn", state.hlintEnabled)
         })
         plugin.add("semanticTokens", JsonObject().apply { addProperty("globalOn", state.semanticTokensEnabled) })
+        plugin.add("eval", JsonObject().apply { addProperty("globalOn", state.evalEnabled) })
         root.add("plugin", plugin)
 
         parseExtra(state.extraHlsConfigJson)?.let { deepMerge(root, it) }

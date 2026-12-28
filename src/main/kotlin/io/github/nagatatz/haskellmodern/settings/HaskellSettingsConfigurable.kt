@@ -51,6 +51,16 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
                 row {
                     checkBox("Enable semantic highlighting (HLS semantic tokens)").bindSelected(s::semanticTokensEnabled)
                 }
+                row {
+                    checkBox("Show inlay hints supplied by HLS").bindSelected(s::inlayHintsEnabled)
+                }
+                row {
+                    checkBox("Show HLS code lenses, including type signatures").bindSelected(s::codeLensEnabled)
+                }
+                row {
+                    checkBox("Enable the HLS eval plugin for -- >>> examples").bindSelected(s::evalEnabled)
+                        .comment("Evaluation requires code lenses and a compatible HLS. Only evaluate trusted code.")
+                }
                 row("Extra HLS configuration (JSON):") {}
                 row {
                     textArea().bindText(s::extraHlsConfigJson)
@@ -98,12 +108,12 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
     }
 
     override fun apply() {
+        val client = settings.clientOptions()
         val before = snapshot(settings)
         super.apply()
         val after = snapshot(settings)
         if (before != after) {
-            // 実行ファイル・引数・semantic tokens (クライアント機能) の変更はプロセス再起動が必要
-            val restart = before[0] != after[0] || before[1] != after[1] || before[5] != after[5]
+            val restart = client != settings.clientOptions()
             ApplicationManager.getApplication().messageBus
                 .syncPublisher(HaskellSettingsListener.TOPIC)
                 .settingsChanged(restart)
@@ -111,7 +121,7 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
     }
 
     private fun snapshot(s: HaskellSettings.State): List<Any> = listOf(
-        s.hlsPath, s.hlsExtraArgs, s.formatter, s.cabalFormatter, s.hlintEnabled, s.semanticTokensEnabled,
+        s.clientOptions(), s.formatter, s.cabalFormatter, s.hlintEnabled, s.evalEnabled,
         s.extraHlsConfigJson, s.hoogleMode, s.hoogleUrl, s.hoogleCliPath, s.hoogleResultCount, s.hoogleQuickDocFallback,
     )
 }

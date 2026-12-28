@@ -92,7 +92,7 @@ Haskell の正確なパースはレイアウト規則・拡張が多く、独自
   Eel リモート時は `getFilePath` / `findLocalFileByPath` でコンテナ内パス ⇄ IDE の VFS パスを変換。
 - 設定（formatter、cabal formatter、hlint、セマンティックトークン、追加 JSON）は
   `workspace/configuration` と `initializationOptions` の両方で `{"haskell": {...}}` として送る。
-  変更時は `didChangeConfiguration` を送信、パス・引数・トークン設定の変更時のみサーバ再起動。
+  変更時は `didChangeConfiguration` を送信、パス・引数・トークン・インレイヒント・コードレンズ設定の変更時のみサーバ再起動。
 - ステータスバーの LSP ウィジェットから設定画面を開ける。Tools メニューに **Restart Haskell Language Server**。
 
 ### 3.4 ドキュメント（Quick Documentation）
@@ -146,7 +146,10 @@ Plugin Verifier の警告（互換性問題ではない）を IDE 更新ごと�
 | Formatter | ormolu | ormolu / fourmolu / stylish-haskell / none |
 | Cabal formatter | cabal-gild | cabal-gild / cabal-fmt / none |
 | hlint | ON | HLS hlint プラグインの診断・code action |
-| セマンティックトークン | OFF | HLS 側の色付けを使う（重い場合は OFF） |
+| インレイヒント | ON | HLS から受け取ったヒントを表示 |
+| コードレンズ | ON | 型シグネチャや eval など、HLS が提供するレンズを表示 |
+| eval | ON | HLS の eval プラグインを有効化。信頼できる式だけを手動実行 |
+| セマンティックトークン | ON | HLS 側の色付けを使う（重い場合は OFF） |
 | 追加 HLS 設定 JSON | 空 | `{"haskell":{...}}` または中身のみ。既定値に deep merge |
 | Hoogle モード | HTTP | HTTP（JSON API）/ CLI（ローカル hoogle） |
 | Hoogle URL | https://hoogle.haskell.org/ | 任意の Hoogle サーバ |

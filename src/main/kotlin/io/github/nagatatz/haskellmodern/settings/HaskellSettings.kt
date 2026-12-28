@@ -50,6 +50,12 @@ class HaskellSettings : PersistentStateComponent<HaskellSettings.State> {
         var cabalFormatter: CabalFormatter = CabalFormatter.CABAL_GILD
         var hlintEnabled: Boolean = true
         var semanticTokensEnabled: Boolean = true
+        var inlayHintsEnabled: Boolean = true
+        var codeLensEnabled: Boolean = true
+        var evalEnabled: Boolean = true
+
+        internal fun clientOptions() = ClientOptions(hlsPath, hlsExtraArgs, semanticTokensEnabled, inlayHintsEnabled, codeLensEnabled)
+
         /** HLS の `haskell` セクションへディープマージされる JSON */
         var extraHlsConfigJson: String = ""
 
@@ -77,6 +83,15 @@ class HaskellSettings : PersistentStateComponent<HaskellSettings.State> {
         val state: State get() = getInstance().state
     }
 }
+
+/** Changing client capabilities requires a new LSP session. */
+internal data class ClientOptions(
+    val path: String,
+    val args: String,
+    val semanticTokens: Boolean,
+    val inlayHints: Boolean,
+    val codeLens: Boolean,
+)
 
 /** 設定変更通知。LSP 側はこれを購読して HLS を再起動 / didChangeConfiguration を送る。 */
 fun interface HaskellSettingsListener {

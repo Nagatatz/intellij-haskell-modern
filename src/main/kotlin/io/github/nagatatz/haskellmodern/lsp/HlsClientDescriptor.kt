@@ -18,6 +18,12 @@ import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
+import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
+import com.intellij.platform.lsp.api.customization.LspCodeLensDisabled
+import com.intellij.platform.lsp.api.customization.LspCodeLensSupport
+import com.intellij.platform.lsp.api.customization.LspInlayHintCustomizer
+import com.intellij.platform.lsp.api.customization.LspInlayHintDisabled
+import com.intellij.platform.lsp.api.customization.LspInlayHintSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
@@ -27,6 +33,7 @@ import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
 import com.intellij.util.execution.ParametersListUtil
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
+import io.github.nagatatz.haskellmodern.settings.ClientOptions
 import io.github.nagatatz.haskellmodern.settings.HaskellSettings
 import io.github.nagatatz.haskellmodern.settings.HaskellSettingsConfigurable
 import org.eclipse.lsp4j.ConfigurationItem
@@ -106,13 +113,7 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
         else -> null
     }
 
-    override val lspCustomization: LspCustomization = object : LspCustomization() {
-        // Hover は HaskellDocumentationTargetProvider が自前で処理し、Haddock が無い場合は Hoogle で補完する
-        override val hoverCustomizer: LspHoverCustomizer = LspHoverDisabled
-
-        override val semanticTokensCustomizer: LspSemanticTokensCustomizer =
-            if (HaskellSettings.state.semanticTokensEnabled) LspSemanticTokensSupport() else LspSemanticTokensDisabled
-    }
+    override val lspCustomization: LspCustomization = HaskellCustomization(HaskellSettings.state.clientOptions())
 
     companion object {
         private val LOG = logger<HlsClientDescriptor>()
@@ -134,4 +135,15 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
                 .notify(project)
         }
     }
+}
+
+internal class HaskellCustomization(options: ClientOptions) : LspCustomization() {
+    // Quick Documentation supplies the Hoogle fallback, so avoid a duplicate hover.
+    override val hoverCustomizer: LspHoverCustomizer = LspHoverDisabled
+    override val semanticTokensCustomizer: LspSemanticTokensCustomizer =
+        if (options.semanticTokens) LspSemanticTokensSupport() else LspSemanticTokensDisabled
+    override val inlayHintCustomizer: LspInlayHintCustomizer =
+        if (options.inlayHints) LspInlayHintSupport() else LspInlayHintDisabled
+    override val codeLensCustomizer: LspCodeLensCustomizer =
+        if (options.codeLens) LspCodeLensSupport() else LspCodeLensDisabled
 }
