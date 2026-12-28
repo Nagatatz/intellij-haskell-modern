@@ -39,7 +39,13 @@ for name, before, after, test in mutations:
         if not result.returncode or not report.exists():
             raise RuntimeError(test + result.stdout[-1200:] + result.stderr[-1200:])
         failure = ElementTree.parse(report).find(f"./testcase[@name='{method}']/failure")
-        assert failure is not None and failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure", "junit.framework.AssertionFailedError", "junit.framework.ComparisonFailure"), (test, result.stdout[-1200:])
+        assert failure is not None, (test, result.stdout[-1200:])
+        if failure.get("type") == "com.intellij.platform.testFramework.core.FileComparisonFailedError":
+            assert cls == "EditorIntegrationTest" and method == "testPragmaCompletionWithinWords"
+            assert "EditorIntegrationTest.complete" in (failure.text or "")
+        else:
+            assert failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure",
+                                           "junit.framework.AssertionFailedError", "junit.framework.ComparisonFailure"), (test, result.stdout[-1200:])
         print(f"KILLED: {name}: {before} -> {after} by {test}", flush=True)
     finally:
         source.write_text(original)
