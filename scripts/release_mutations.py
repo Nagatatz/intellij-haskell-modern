@@ -5,8 +5,9 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("editor/HaskellCompletions", "if (fieldIndent >= 0 && indent > fieldIndent) continue", "", "EditorIntegrationTest.testCompletionResumesAfterIndentedProse"),
     ("editor/HaskellCompletions", "if (end > start) context.document.deleteString(start, end)", "if (end > start) Unit", "EditorIntegrationTest.testPragmaCompletionWithinWords"),
-    ("editor/HaskellCompletions", "if (!text.startsWith('{')", "if (depth == 0 && !text.startsWith('{')", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/HaskellCompletions", "if (fieldIndent >= 0) continue", "if (fieldIndent >= 0) { if ('}' in content && depth > 0) depth--; continue }", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("editor/HaskellCompletions", "if (insideExplicitSection(doc, line)) return null", "", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("editor/ToolchainAction", "if (configured.isNotBlank())", "if (false)", "EditorSupportTest.configuredPathFailureIsDistinctFromAutomaticLookup"),
     ("run/CabalRunConfiguration", ".withParameters(command.arguments(target, arguments))", ".withParameters(emptyList<String>())", "CabalIntegrationTest.testLaunchProperties"),
@@ -41,7 +42,7 @@ for name, before, after, test in mutations:
         failure = ElementTree.parse(report).find(f"./testcase[@name='{method}']/failure")
         assert failure is not None, (test, result.stdout[-1200:])
         if failure.get("type") == "com.intellij.platform.testFramework.core.FileComparisonFailedError":
-            assert cls == "EditorIntegrationTest" and method == "testPragmaCompletionWithinWords"
+            assert cls == "EditorIntegrationTest" and method in ("testPragmaCompletionWithinWords", "testCompletionResumesAfterIndentedProse")
             assert "EditorIntegrationTest.complete" in (failure.text or "")
         else:
             assert failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure",
