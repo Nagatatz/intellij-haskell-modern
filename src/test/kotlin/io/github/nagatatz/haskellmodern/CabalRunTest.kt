@@ -45,8 +45,9 @@ class CabalRunTest {
 
     @Test fun separatesTargetsAndProgramArgumentsWithoutAShell() {
         for (command in CabalCommand.entries) {
-            assertEquals(listOf(command.name.lowercase()), command.arguments("", ""))
-            assertEquals(listOf(command.name.lowercase(), "exe:demo", "--", "hello world", ";", "echo"),
+            val details = if (command == CabalCommand.TEST) listOf("--test-show-details=always") else emptyList()
+            assertEquals(listOf(command.name.lowercase()) + details, command.arguments("", ""))
+            assertEquals(listOf(command.name.lowercase(), "exe:demo") + details + listOf("--", "hello world", ";", "echo"),
                 command.arguments("exe:demo", """-- "hello world" ; echo"""))
             assertThrows(IllegalArgumentException::class.java) { command.arguments(" --help", "") }
         }

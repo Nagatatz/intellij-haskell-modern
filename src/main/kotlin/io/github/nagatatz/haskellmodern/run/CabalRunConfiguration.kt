@@ -14,6 +14,7 @@ import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
 import com.intellij.execution.runners.ExecutionEnvironment
+import com.intellij.execution.ui.ConsoleView
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -90,6 +91,13 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
 
     override fun getState(executor: Executor, environment: ExecutionEnvironment) =
         object : CommandLineState(environment) {
+            private lateinit var filter: GhcFilter
+
+            override fun createConsole(executor: Executor): ConsoleView? {
+                val console = super.createConsole(executor) ?: return null
+                return if (command == CabalCommand.TEST) CabalTestConsole(project, console, filter) else console
+            }
+
             override fun startProcess(): ProcessHandler {
                 if (!TrustedProjects.isProjectTrusted(project)) throw ExecutionException("Trust the project before running Cabal")
                 checkConfiguration()
@@ -110,7 +118,8 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
                     val bin = executable.targetPath.substringBeforeLast('/').substringBeforeLast('\\')
                     line.withEnvironment("PATH", listOfNotNull(bin, env["PATH"]).joinToString(separator))
                 }
-                addConsoleFilters(GhcFilter(root))
+                filter = GhcFilter(root)
+                addConsoleFilters(filter)
                 val handler = KillableColoredProcessHandler(line)
                 ProcessTerminatedListener.attach(handler)
                 if (command == CabalCommand.REPL) project.service<CabalRepl>().attach(handler)
