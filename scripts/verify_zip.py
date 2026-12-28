@@ -11,7 +11,9 @@ from zipfile import ZipFile
 NAME = "intellij-haskell-modern"
 PLUGIN_ID = "io.github.nagatatz.haskellmodern"
 DESCRIPTOR = "META-INF/plugin.xml"
-ENTRY = PLUGIN_ID.replace(".", "/") + "/lsp/HlsIntegrationProvider.class"
+PROVIDER = f"{PLUGIN_ID}.lsp.HlsIntegrationProvider"
+ENTRY = PROVIDER.replace(".", "/") + ".class"
+INTERFACE = "com.intellij.platform.lsp.api.LspIntegrationProvider"
 
 
 def check_archive(archive):
@@ -25,10 +27,14 @@ def check_provider(data):
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp) / "HlsIntegrationProvider.class"
         path.write_bytes(data)
-        result = subprocess.run(["javap", "-c", str(path)], capture_output=True, timeout=30)
-    expected = ENTRY.removesuffix(".class").replace("/", ".").encode()
-    if (result.returncode != 0 or b"class " + expected + b" " not in result.stdout
-            or b" void fileOpened(" not in result.stdout):
+        result = subprocess.run(["javap", "-c", "-s", str(path)], capture_output=True, timeout=30)
+    declaration = f"class {PROVIDER} implements {INTERFACE} {{"
+    signature = ("public void fileOpened(com.intellij.openapi.project.Project, "
+                 f"com.intellij.openapi.vfs.VirtualFile, {INTERFACE}$LspClientStarter);")
+    listing = result.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    method = listing.partition(signature)[2].partition("\n\n")[0]
+    if (result.returncode != 0 or declaration not in listing
+            or "LspClientStarter.ensureClientStarted:" not in method):
         raise ValueError("Missing or invalid HLS provider implementation")
 
 
@@ -45,13 +51,21 @@ def verify(directory, version):
             with ZipFile(io.BytesIO(package.read(path))) as jar:
                 check_archive(jar)
                 if DESCRIPTOR in jar.namelist():
-                    descriptors.append((ElementTree.fromstring(jar.read(DESCRIPTOR)), jar.read(ENTRY)))
+                    descriptor = ElementTree.fromstring(jar.read(DESCRIPTOR))
+                    for node in descriptor.iter():
+                        for value in node.attrib.values():
+                            if value.startswith(PLUGIN_ID + ".") and value.replace(".", "/") + ".class" not in jar.namelist():
+                                raise ValueError(f"Missing registered class: {value}")
+                    descriptors.append((descriptor, jar.read(ENTRY)))
     if len(descriptors) != 1:
         raise ValueError("Expected one plugin descriptor")
     plugin, provider = descriptors[0]
     if (plugin.tag != "idea-plugin" or plugin.findtext("id") != PLUGIN_ID
             or plugin.findtext("version") != version):
         raise ValueError("Unexpected plugin ID or version")
+    registration = plugin.findall("./extensions[@defaultExtensionNs='com.intellij.platform.lsp']/integrationProvider")
+    if [node.get("implementation") for node in registration] != [PROVIDER]:
+        raise ValueError("Missing or invalid HLS provider registration")
     check_provider(provider)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     checksum = f"{digest}  {archive.name}\n"
