@@ -1,5 +1,6 @@
 import hashlib
 import io
+import subprocess
 import tempfile
 import unittest
 from itertools import product
@@ -10,6 +11,18 @@ from verify_zip import DESCRIPTOR, ENTRY, NAME, PLUGIN_ID, verify
 
 
 class ZipVerificationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "HlsIntegrationProvider.java"
+            source.write_text(
+                f"package {PLUGIN_ID}.lsp;\n"
+                "public class HlsIntegrationProvider { public void fileOpened() {} }\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["javac", "-proc:none", str(source)], check=True)
+            cls.provider = source.with_suffix(".class").read_bytes()
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -20,7 +33,7 @@ class ZipVerificationTest(unittest.TestCase):
         data = io.BytesIO()
         with ZipFile(data, "w") as jar:
             if entry:
-                jar.writestr(ENTRY, b"\xca\xfe\xba\xbe")
+                jar.writestr(ENTRY, self.provider)
             if descriptor:
                 jar.writestr(DESCRIPTOR, f"<idea-plugin><id>{plugin}</id><version>{version}</version></idea-plugin>")
         with ZipFile(self.archive, "w") as package:
@@ -40,6 +53,13 @@ class ZipVerificationTest(unittest.TestCase):
                     with self.assertRaises((ValueError, KeyError)):
                         verify(self.directory, "0.1.0")
                     self.assertFalse(checksum.exists())
+
+    def test_truncated_class_with_valid_magic_and_crc(self):
+        self.provider = self.provider[:4]
+        self.package()
+        with self.assertRaisesRegex(ValueError, "HLS provider"):
+            verify(self.directory, "0.1.0")
+        self.assertFalse(self.archive.with_suffix(".zip.sha256").exists())
 
     def test_broken_zip(self):
         self.archive.write_bytes(b"not a ZIP")
