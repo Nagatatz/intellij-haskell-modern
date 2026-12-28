@@ -32,7 +32,7 @@ python3 -B - "$tmp" "$version" <<'PY'
 from pathlib import Path
 import sys
 from scripts.verify_zip import verify
-print(verify(Path(sys.argv[1]), sys.argv[2]), end="")
+print(verify(Path(sys.argv[1]), sys.argv[2], compiled=None), end="")
 PY
 cmp "$tmp/expected" "$tmp/$archive.sha256"
 (cd "$tmp" && sha256sum -c "$archive.sha256")
