@@ -41,3 +41,19 @@ Settings → Languages & Frameworks → Haskell
 インレイヒントとコードレンズは個別に切り替えられます。切り替え時は HLS を再起動します。型シグネチャと `-- >>>` の評価には対応する HLS とコードレンズの有効化が必要です。eval は設定で無効にでき、追加 JSON の値があればそちらを優先します。信頼できるコードだけを評価してください。構造ビューと Navigate → Symbol は内蔵 LSP の応答を利用します。
 
 設計は [docs/DESIGN.md](docs/DESIGN.md) を参照。
+
+## Cabal の実行と REPL
+
+信頼済みのプロジェクトで、実行環境の PATH または ghcup に `cabal` と GHC を用意します。
+
+1. Run → Edit Configurations → ＋ → Haskell Cabal で `build`、`run`、`test`、`bench`、`repl` を選びます。
+2. Start directory は IDE のプロジェクトルートからの相対パスで、空欄ならルートです。そこから上へ最も近い `cabal.project`、見つからなければ最も近い `*.cabal` のディレクトリを使います。IDE のプロジェクト外は探索しません。
+3. Target に必要なら `exe:demo` などのコンポーネント、Arguments に `-- "hello world"` などの引数を入力します。シェルによる展開は行いません。Run コンソールで `src/Main.hs:3:5:` 形式のプロジェクト内の診断をクリックすると該当位置に移動します。
+
+Tools → Haskell REPL → Start Cabal REPL は選択中のファイルがあるディレクトリから探索します。複数の候補がある場合は実行構成で `repl` と対象を指定してください。GHCi のプロンプトが出てから、Haskell エディタの右クリック → Haskell REPL で操作します。
+
+- **Send Selection to REPL** は選択した式や宣言を `:{` と `:}` で囲んで送ります。
+- **Load File in REPL** は保存した現在のファイルを `:load` します。
+- **Show Type / Info in REPL** は選択した1行かカーソル位置の識別子を `:type` / `:info` に渡します。
+
+送信先は同じプロジェクトで最後に起動した Cabal REPL です。終了後は明示的に起動し直してください。コンソールの直接入力と同様に、信頼できるコードのみを実行してください。
