@@ -1,0 +1,35 @@
+"""Release-candidate evidence. Work on one mutant at a time and restore source."""
+from pathlib import Path
+import subprocess
+from xml.etree import ElementTree
+
+root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
+mutations = [
+    ("run/Cabal", "return nearestPackage", "return null", "CabalRunTest.exhaustiveThreeDirectoryModel"),
+    ("run/Cabal", "row - 1, col - 1", "row, col - 1", "CabalRunTest.ghcLocationProperties"),
+    ("editor/HaskellCompletions", 'name == "cabal.project.freeze"', 'name == "cabal.project.local"', "EditorSupportTest.cabalFieldBoundaries"),
+    ("editor/HaskellCompletions", "it.isLetterOrDigit() || it == '-'", "it.isLetterOrDigit()", "EditorSupportTest.pragmaBoundaries"),
+    ("lsp/HlsClientDescriptor", "(options.inlayHints)", "(!options.inlayHints)", "HlsCapabilitiesTest.allCapabilityCombinations"),
+    ("lsp/HlsClientDescriptor", "(options.codeLens)", "(!options.codeLens)", "HlsCapabilitiesTest.allCapabilityCombinations"),
+    ("hoogle/LocalHoogleIndex", '"generate", "--local"', '"generate"', "HoogleIndexTest.pathsAndArgumentsAreIndependent"),
+    ("hoogle/LocalHoogleIndex", "output.isCancelled ->", "false ->", "HoogleIndexTest.onlySuccessfulCompletionReportsSuccess"),
+]
+
+for name, before, after, test in mutations:
+    source = root / (name + ".kt")
+    original = source.read_text()
+    assert original.count(before) == 1
+    cls, method = test.split(".")
+    report = Path(f"build/test-results/test/TEST-io.github.nagatatz.haskellmodern.{cls}.xml")
+    report.unlink(missing_ok=True)
+    try:
+        source.write_text(original.replace(before, after))
+        result = subprocess.run(["./gradlew", "--max-workers=2", "--console=plain", "test", "--tests", "*" + test],
+                                text=True, capture_output=True)
+        if not result.returncode or not report.exists():
+            raise RuntimeError(test + result.stdout[-1200:] + result.stderr[-1200:])
+        failure = ElementTree.parse(report).find(f"./testcase[@name='{method}']/failure")
+        assert failure is not None and failure.get("type") in ("java.lang.AssertionError", "org.junit.ComparisonFailure"), test
+        print(f"KILLED: {name}: {before} -> {after} by {test}", flush=True)
+    finally:
+        source.write_text(original)
