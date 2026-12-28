@@ -1,5 +1,6 @@
 package io.github.nagatatz.haskellmodern.lsp
 
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
@@ -7,6 +8,7 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.EelProviderUtil
 import java.nio.file.Files
@@ -66,6 +68,61 @@ object HlsLocator {
                     if (Files.isRegularFile(nio)) return Located(nio, p.toString(), fromGhcup = true)
                 }
             }
+        }
+        return null
+    }
+
+    internal fun launchPath(project: Project, tool: Located): String? {
+        if (!tool.fromGhcup) return null
+        val descriptor = descriptor(project)
+        val sep = if (descriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows) ";" else ":"
+        val bin = tool.targetPath.substringBeforeLast('/').substringBeforeLast('\\')
+        val path = try {
+            val eel = EelProviderUtil.toEelApiBlocking(descriptor)
+            runBlockingMaybeCancellable { eel.exec.fetchLoginShellEnvVariables() }["PATH"]
+        } catch (e: Exception) {
+            if (descriptor == LocalEelDescriptor) System.getenv("PATH") else null
+        }
+        return if (path.isNullOrEmpty()) bin else "$bin$sep$path"
+    }
+
+    /** A ghcup launch replaces PATH. Never fall back to the IDE environment in that case. */
+    internal fun wrapperCandidate(project: Project, path: String?, name: String): Located? {
+        val descriptor = descriptor(project)
+        val effective = path ?: if (descriptor == LocalEelDescriptor) GeneralCommandLine().effectiveEnvironment["PATH"] else null
+        if (effective != null) {
+            val root = project.basePath?.let { Path.of(it) }
+            val working = if (descriptor == LocalEelDescriptor) root?.toString() else root?.asEelPath()?.toString()
+            val windows = descriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows
+            return searchPath(effective, name, windows, working) {
+                if (descriptor == LocalEelDescriptor) Located(Path.of(it), it, false)
+                else Located(EelPath.parse(it, descriptor).asNioPath(), it, false)
+            }
+        }
+        val eel = EelProviderUtil.toEelApiBlocking(descriptor)
+        val file = runBlockingMaybeCancellable { eel.exec.findExeFilesInPath(name) }.firstOrNull() ?: return null
+        return Located(file.asNioPath(), file.toString(), false)
+    }
+
+    internal fun searchPath(
+        path: String, name: String, windows: Boolean, working: String?, resolve: (String) -> Located?,
+    ): Located? {
+        val sep = if (windows) ';' else ':'
+        val suffix = if (windows) "\\$name.exe" else "/$name"
+        for (directory in path.split(sep)) {
+            val absolute = directory.startsWith('/') || windows && (directory.startsWith('\\') || directory.getOrNull(1) == ':')
+            val base = when {
+                absolute -> directory
+                working == null -> continue
+                directory.isEmpty() -> working
+                else -> working + (if (windows) "\\" else "/") + directory
+            }
+            val file = try {
+                resolve(base + suffix)
+            } catch (_: IllegalArgumentException) {
+                null
+            } ?: continue
+            if (Files.isRegularFile(file.exe) && Files.isExecutable(file.exe)) return file
         }
         return null
     }
