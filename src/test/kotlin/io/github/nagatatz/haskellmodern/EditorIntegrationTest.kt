@@ -44,6 +44,12 @@ class EditorIntegrationTest : BasePlatformTestCase() {
         for (section in listOf("flag demo", "custom-setup", "source-repository head", "unknown")) {
             absent("demo.cabal", "$section\n  build-dep<caret>", "build-depends")
         }
+        absent("demo.cabal", "library {\n  build-dep<caret>\n}", "build-depends")
+        absent("demo.cabal", "library\n{\nsynops<caret>\n}", "synopsis")
+        absent("demo.cabal", "library\n  if flag(x) {\n    build-dep<caret>\n  }", "build-depends")
+        absent("cabal.project", "package demo {\n  flags<caret>\n}", "flags")
+        complete("demo.cabal", "library { }\n-- {\nexecutable demo\n  main-i<caret>",
+            "main-is: ", "library { }\n-- {\nexecutable demo\n  main-is: ")
         absent("demo.cabal", "library\n  main-i<caret>", "main-is")
         absent("demo.cabal", "executable demo\n  exposed-mod<caret>", "exposed-modules")
         absent("cabal.project", "source-repository-package\n  packag<caret>", "packages")

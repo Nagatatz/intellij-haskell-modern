@@ -57,6 +57,17 @@ class EditorSupportTest {
         }
     }
 
+    @Test fun configuredPathFailureIsDistinctFromAutomaticLookup() {
+        val path = "/remote tools/invalid-path"
+        val failed = Toolchain.report("HLS", null, " $path ") { _, _ -> error("No probe expected") }
+        assertTrue(failed.contains("Cannot resolve configured path: $path"))
+        assertTrue(failed.contains("Haskell settings"))
+        assertFalse(failed.contains("Not found on PATH"))
+        val automatic = Toolchain.report("HLS", null, " ") { _, _ -> error("No probe expected") }
+        assertTrue(automatic.contains("Not found on PATH"))
+        assertFalse(automatic.contains("configured path"))
+    }
+
     @Test fun reportsToolFailures() {
         val path = "haskell-language-server-wrapper"
         val located = HlsLocator.Located(Path.of(path), path, false)
