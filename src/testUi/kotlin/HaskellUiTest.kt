@@ -85,7 +85,6 @@ class HaskellUiTest {
                 println("CHECK Hoogle window generated the local index")
                 check(ProcessBuilder(tool, "search", "--json", "--count=2", "map").start().inputStream.bufferedReader().readText().contains("map"))
                 println("CHECK Hoogle map lookup succeeded")
-                }
             }
         }
         println("IDE stopped")
