@@ -7,7 +7,7 @@ root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
     ("run/Cabal", "return nearestPackage", "return null", "CabalRunTest.exhaustiveThreeDirectoryModel"),
     ("run/Cabal", "row - 1, col - 1", "row, col - 1", "CabalRunTest.ghcLocationProperties"),
-    ("editor/HaskellCompletions", 'name == "cabal.project.freeze"', 'name == "cabal.project.local"', "EditorSupportTest.cabalFieldBoundaries"),
+    ("editor/HaskellCompletions", "-> projectFields", "-> packageFields", "EditorSupportTest.cabalFieldBoundaries"),
     ("editor/HaskellCompletions", "it.isLetterOrDigit() || it == '-'", "it.isLetterOrDigit()", "EditorSupportTest.pragmaBoundaries"),
     ("lsp/HlsClientDescriptor", "(options.inlayHints)", "(!options.inlayHints)", "HlsCapabilitiesTest.allCapabilityCombinations"),
     ("lsp/HlsClientDescriptor", "(options.codeLens)", "(!options.codeLens)", "HlsCapabilitiesTest.allCapabilityCombinations"),
