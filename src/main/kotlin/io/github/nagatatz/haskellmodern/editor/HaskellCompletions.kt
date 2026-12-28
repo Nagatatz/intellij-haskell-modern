@@ -1,0 +1,108 @@
+package io.github.nagatatz.haskellmodern.editor
+
+import com.intellij.codeInsight.completion.CompletionContributor
+import com.intellij.codeInsight.completion.CompletionParameters
+import com.intellij.codeInsight.completion.CompletionResultSet
+import com.intellij.codeInsight.lookup.LookupElementBuilder
+import com.intellij.codeInsight.template.TemplateActionContext
+import com.intellij.codeInsight.template.TemplateContextType
+import com.intellij.openapi.project.DumbAware
+import io.github.nagatatz.haskellmodern.cabal.CabalFileType
+import io.github.nagatatz.haskellmodern.lang.HaskellFileType
+import io.github.nagatatz.haskellmodern.lang.HaskellTokenTypes
+
+internal object Suggestions {
+    private val projectFields = listOf(
+        "packages", "optional-packages", "constraints", "allow-newer", "index-state", "with-compiler",
+        "tests", "benchmarks", "write-ghc-environment-files", "optimization", "active-repositories",
+    )
+    private val packageFields = listOf(
+        "cabal-version", "name", "version", "license", "license-file", "author", "maintainer",
+        "synopsis", "description", "category", "build-type", "extra-source-files", "data-files", "homepage",
+    )
+    private val componentFields = listOf(
+        "import", "main-is", "type", "hs-source-dirs", "build-depends", "build-tool-depends",
+        "exposed-modules", "other-modules", "default-language", "default-extensions", "other-extensions",
+        "ghc-options", "cpp-options", "buildable", "autogen-modules", "extra-libraries",
+    )
+    private val extensions = listOf(
+        "BangPatterns", "BlockArguments", "DataKinds", "DeriveAnyClass", "DeriveGeneric", "DerivingStrategies",
+        "FlexibleContexts", "FlexibleInstances", "FunctionalDependencies", "GADTs", "GeneralizedNewtypeDeriving",
+        "ImportQualifiedPost", "LambdaCase", "MultiParamTypeClasses", "NamedFieldPuns", "NoImplicitPrelude",
+        "OverloadedLabels", "OverloadedRecordDot", "OverloadedStrings", "PatternSynonyms", "QuasiQuotes",
+        "RankNTypes", "RecordWildCards", "ScopedTypeVariables", "StrictData", "TemplateHaskell",
+        "TupleSections", "TypeApplications", "TypeFamilies", "TypeOperators", "ViewPatterns",
+    )
+    private val options = listOf(
+        "-Wall", "-Wcompat", "-Werror", "-Wextra", "-Wincomplete-uni-patterns", "-Wincomplete-record-updates",
+        "-Wmissing-signatures", "-Wunused-imports", "-Wno-unused-imports", "-Wno-orphans", "-O0", "-O1",
+        "-O2", "-threaded", "-rtsopts", "-fno-warn-orphans", "-fdefer-typed-holes", "-fno-code",
+    )
+    private val field = Regex("""(?:[a-zA-Z][a-zA-Z-]*)?""")
+    private val pragma = Regex("""\{-#\s*(LANGUAGE|OPTIONS_GHC)\s+([^#}]*)""")
+
+    data class Choices(val prefix: String, val items: List<String>)
+
+    fun cabal(name: String, line: String, following: String): Choices? {
+        if (name == "cabal.project.freeze") return null
+        val prefix = line.trimStart()
+        if (!field.matches(prefix) || following.isNotBlank()) return null
+        val fields = when {
+            name == "cabal.project" || name == "cabal.project.local" -> projectFields
+            !name.endsWith(".cabal") -> return null
+            line == prefix -> packageFields
+            else -> componentFields
+        }
+        return Choices(prefix, fields.map { "$it: " })
+    }
+
+    fun pragma(beforeCaret: String): Choices? {
+        val (kind, body) = pragma.matchEntire(beforeCaret)?.destructured ?: return null
+        val prefix = body.takeLastWhile { it.isLetterOrDigit() || it == '-' }
+        if (prefix.length < body.length && body[body.lastIndex - prefix.length].let { it != ',' && !it.isWhitespace() }) {
+            return null
+        }
+        return Choices(prefix, if (kind == "LANGUAGE") extensions else options)
+    }
+}
+
+class HaskellCompletions : CompletionContributor(), DumbAware {
+    override fun fillCompletionVariants(parameters: CompletionParameters, result: CompletionResultSet) {
+        val file = parameters.originalFile
+        val offset = parameters.offset
+        val doc = parameters.editor.document
+        val text = doc.charsSequence
+        val choices = when (file.fileType) {
+            CabalFileType -> {
+                val line = doc.getLineNumber(offset)
+                Suggestions.cabal(
+                    file.name, text.subSequence(doc.getLineStartOffset(line), offset).toString(),
+                    text.subSequence(offset, doc.getLineEndOffset(line)).toString(),
+                )
+            }
+            HaskellFileType -> {
+                if (offset == 0) return
+                val token = file.findElementAt(offset - 1) ?: return
+                if (token.node.elementType != HaskellTokenTypes.PRAGMA) return
+                Suggestions.pragma(text.subSequence(token.textRange.startOffset, offset).toString())
+            }
+            else -> null
+        } ?: return
+        val target = result.withPrefixMatcher(choices.prefix)
+        for (value in choices.items) {
+            if (value.startsWith(choices.prefix, ignoreCase = true)) {
+                target.addElement(LookupElementBuilder.create(value).withPresentableText(value.trimEnd()))
+            }
+        }
+    }
+}
+
+class HaskellTemplateContext : TemplateContextType("Haskell") {
+    override fun isInContext(context: TemplateActionContext): Boolean {
+        val file = context.file
+        if (file.fileType != HaskellFileType) return false
+        val type = file.findElementAt(context.startOffset)?.node?.elementType ?: return true
+        return type !in HaskellTokenTypes.COMMENTS && type !in HaskellTokenTypes.STRINGS &&
+            type != HaskellTokenTypes.PRAGMA
+    }
+}

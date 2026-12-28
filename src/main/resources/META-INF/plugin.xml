@@ -41,6 +41,11 @@
         <lang.syntaxHighlighterFactory language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalSyntaxHighlighterFactory"/>
         <lang.commenter language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.cabal.CabalCommenter"/>
 
+        <completion.contributor language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <completion.contributor language="Cabal" implementationClass="io.github.nagatatz.haskellmodern.editor.HaskellCompletions"/>
+        <liveTemplateContext contextId="HASKELL_MODERN" implementation="io.github.nagatatz.haskellmodern.editor.HaskellTemplateContext"/>
+        <defaultLiveTemplates file="liveTemplates/Haskell"/>
+
         <!-- Settings -->
         <applicationConfigurable parentId="language" id="haskell.modern.settings" displayName="Haskell"
                                  instance="io.github.nagatatz.haskellmodern.settings.HaskellSettingsConfigurable"/>
@@ -66,6 +71,9 @@
     </applicationListeners>
 
     <actions>
+        <action id="Haskell.Toolchain" class="io.github.nagatatz.haskellmodern.editor.ToolchainAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
         <action id="Haskell.SearchHoogle" class="io.github.nagatatz.haskellmodern.hoogle.SearchHoogleAction"
                 icon="/icons/haskell.svg">
             <keyboard-shortcut keymap="$default" first-keystroke="alt shift H"/>
