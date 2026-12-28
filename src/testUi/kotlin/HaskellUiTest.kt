@@ -32,11 +32,11 @@ class HaskellUiTest {
         println("Installed ${plugin.fileName} for IDEA $version")
         context.runIdeWithDriver().useDriverAndCloseIde {
             waitForIndicators(5.minutes)
-            println("IDE started: $productVersion")
+            println("IDE started: ${getProductVersion()}")
             invokeAction("ShowSettings", false)
             ideFrame {
                 settingsDialog {
-                    openTreeSettingsSection(arrayOf("Languages & Frameworks", "Haskell"))
+                    openTreeSettingsSection("Languages & Frameworks", "Haskell")
                     waitOneText("HLS executable:")
                     println("Haskell settings opened")
                     cancelButton.click()
