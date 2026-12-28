@@ -1,0 +1,30 @@
+name: Hoogle local CLI
+on:
+  push:
+    branches: [test/15-hoogle-cli]
+permissions:
+  contents: read
+jobs:
+  hoogle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Exercise Hoogle generate and CLI search
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends hoogle ghc-doc
+          export HOME="$RUNNER_TEMP/hoogle-home"
+          mkdir "$HOME"
+          export PATH=/usr/bin:$PATH
+          ghc-pkg field base haddock-html
+          find /usr/share/doc/ghc-doc -iname "base.txt" || true
+          hoogle --version
+          hoogle generate --local
+          hoogle search --json --count=2 "map" | grep 'map'
+          if hoogle generate --local --database=/dev/null/no.hoo; then exit 1; fi
+          hoogle search --json --count=2 "map" | grep 'map'
+          rc=0
+          timeout 0.05s hoogle generate --local || rc=$?
+          test "$rc" -eq 124
+          hoogle search --json --count=2 "map" | grep 'map'
