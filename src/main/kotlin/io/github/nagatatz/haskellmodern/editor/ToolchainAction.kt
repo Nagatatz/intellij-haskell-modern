@@ -23,16 +23,22 @@ internal object Toolchain {
     fun report(
         name: String,
         located: HlsLocator.Located?,
+        configured: String = "",
         execute: (HlsLocator.Located, String) -> ProcessOutput,
     ): String = buildString {
         appendLine(name)
         if (located == null) {
-            appendLine("Not found on PATH or in ghcup. Check the project environment and Haskell settings.")
+            if (configured.isNotBlank()) {
+                appendLine("Cannot resolve configured path: " + configured.trim())
+                appendLine("Check the path in the project environment, or clear it in Haskell settings for automatic detection.")
+            } else {
+                appendLine("Not found on PATH or in ghcup. Check the project environment and Haskell settings.")
+            }
             return@buildString
         }
         appendLine(located.targetPath)
         val commands = if (name == "HLS" &&
-            located.exe.fileName.toString().removeSuffix(".exe") == "haskell-language-server-wrapper"
+            located.exe.fileName?.toString()?.lowercase()?.removeSuffix(".exe") == "haskell-language-server-wrapper"
         ) listOf("--version", "--probe-tools") else listOf("--version")
         for (argument in commands) {
             appendLine(argument)
@@ -83,10 +89,9 @@ open class ToolchainAction : DumbAwareAction() {
                     val located = try {
                         HlsLocator.locate(current, configured, executables)
                     } catch (_: InvalidPathException) {
-                        reports.add("$name\nInvalid executable path. Check Haskell settings.")
-                        continue
+                        null
                     }
-                    reports.add(Toolchain.report(name, located) { tool, argument ->
+                    reports.add(Toolchain.report(name, located, configured) { tool, argument ->
                         indicator.checkCanceled()
                         val command = GeneralCommandLine(tool.exe.toString()).withParameters(argument)
                             .withCharset(Charsets.UTF_8)

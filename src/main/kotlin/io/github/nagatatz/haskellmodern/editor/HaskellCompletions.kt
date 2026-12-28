@@ -76,8 +76,30 @@ internal object Suggestions {
 
     private val header = Regex("""[a-zA-Z][a-zA-Z0-9-]*[ \t]*:""")
 
+    // An explicit stanza may have no indentation, or put its opening brace on a separate line.
+    private fun insideExplicitSection(doc: Document, line: Int): Boolean {
+        val previous = doc.charsSequence.subSequence(0, doc.getLineStartOffset(line))
+        if ('{' !in previous) return false
+        var depth = 0
+        for (raw in previous.lineSequence()) {
+            val text = raw.substringBefore("--").trimStart()
+            if ('{' !in text && '}' !in text) continue
+            if (depth == 0) {
+                val word = text.takeWhile { it.isLetterOrDigit() || it == '-' }.lowercase()
+                if (!text.startsWith('{') && word !in CabalLexer.SECTIONS && word !in CabalLexer.CONDITIONALS) continue
+                if (header.matchesAt(text, 0)) continue
+            }
+            for (c in text) {
+                if (c == '{') depth++
+                if (c == '}' && depth > 0) depth--
+            }
+        }
+        return depth > 0
+    }
+
     /** Empty for top-level fields, null for values or unsupported nesting. Only follow indentation ancestors. */
     fun enclosingSection(doc: Document, line: Int, indent: Int): String? {
+        if (insideExplicitSection(doc, line)) return null
         if (indent == 0) return ""
         var depth = indent
         for (i in line - 1 downTo 0) {
