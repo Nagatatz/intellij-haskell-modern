@@ -52,7 +52,7 @@ internal class CabalRunConfiguration(project: Project, factory: ConfigurationFac
     var target = ""
     var arguments = ""
 
-    override fun getConfigurationEditor() = CabalEditor()
+    override fun getConfigurationEditor(): SettingsEditor<CabalRunConfiguration> = CabalEditor()
 
     override fun readExternal(element: Element) {
         super.readExternal(element)
