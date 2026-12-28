@@ -1,5 +1,11 @@
 # Haskell Modern (IntelliJ plugin)
 
+## GitHub Release からのインストール
+
+[0.1.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.1.0) の `intellij-haskell-modern-0.1.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
+
+署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.1.0.md) を参照してください。
+
 <!-- Plugin description -->
 Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Haskell plugin and rebuilt on today's tooling:
 
@@ -9,12 +15,6 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 - Hoogle tool window and *Search Hoogle* action (Alt+Shift+H) using the Hoogle JSON API, a custom Hoogle server, or a local `hoogle` CLI
 - Quick Documentation from HLS, falling back to Hoogle with Hackage links when HLS has no docs
 <!-- Plugin description end -->
-
-## GitHub Release からのインストール
-
-[0.1.0 プレビュー](https://github.com/Nagatatz/intellij-haskell-modern/releases/tag/v0.1.0) の `intellij-haskell-modern-0.1.0.zip` と `.zip.sha256` を同じフォルダに保存し、そこで `sha256sum -c intellij-haskell-modern-0.1.0.zip.sha256` を実行します。`OK` を確認してから Settings → Plugins → ⚙ → Install Plugin from Disk… で ZIP を選びます。
-
-署名と Marketplace 公開は未実施です。検証対象は IntelliJ IDEA 2026.2.3 です。実機検証の範囲は [リリースノート](docs/releases/v0.1.0.md) を参照してください。
 
 ## 要件
 - IntelliJ IDEA 2026.1.4 以降（内蔵 LSP API が必要）
