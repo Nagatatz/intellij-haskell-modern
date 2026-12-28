@@ -75,6 +75,9 @@
     </applicationListeners>
 
     <actions>
+        <action id="Haskell.DownloadSources" class="io.github.nagatatz.haskellmodern.hackage.DownloadSourcesAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
         <action id="Haskell.LoadHackageIndex" class="io.github.nagatatz.haskellmodern.hackage.LoadHackageIndexAction">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
