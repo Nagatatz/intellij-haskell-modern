@@ -105,6 +105,27 @@ class CabalResultsTest {
         }
     }
 
+    @Test fun positionPrefixDoesNotHideChildResult() {
+        val outcomes = mapOf("FAIL" to Outcome.FAIL, "OK" to Outcome.PASS, "PENDING" to Outcome.PENDING)
+        for ((marker, outcome) in outcomes) for (name in listOf("Unit.hs:5:1", "Unit.hs:(5,1)", "Unit.hs:5:1: child")) {
+            val failed = outcome == Outcome.FAIL
+            val details = if (failed) "\n    Unit.hs:8:\n    expected: 2\n     but got: 1" else ""
+            val summary = if (failed) "1 out of 1 tests failed" else "All 1 tests passed"
+            val log = suite("numbers: FAIL\n  $name: $marker$details\n$summary (0.00s)")
+            val test = CabalResults.parse(log).single()
+            assertEquals(log, listOf("unit", "numbers: FAIL"), test.path)
+            assertEquals(log, name, test.name)
+            assertEquals(log, outcome, test.outcome)
+            assertEquals(log, if (failed) "Unit.hs:8:1:" else null, test.location)
+        }
+        for (position in listOf("Unit.hs:5:1:", "Unit.hs:(5,1):", "Unit.hs:5:1")) {
+            val log = suite("broken: FAIL\n  $position\n  inner: FAIL\n1 out of 1 tests failed")
+            val test = CabalResults.parse(log).single()
+            assertEquals(log, "broken", test.name)
+            assertEquals(log, position, test.location)
+        }
+    }
+
     @Test fun exhaustiveTwoGroups() {
         // Both outputs, every outcome pair and either a common parent or a sibling group.
         for (hspec in listOf(false, true)) for (same in listOf(false, true)) {
