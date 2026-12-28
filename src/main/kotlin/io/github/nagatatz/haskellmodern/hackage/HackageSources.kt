@@ -15,6 +15,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.platform.eel.provider.EelProviderUtil
+import com.intellij.platform.eel.provider.LocalEelDescriptor
 import io.github.nagatatz.haskellmodern.lsp.HlsLocator
 import java.io.IOException
 import java.nio.file.Files
@@ -23,10 +25,17 @@ import java.nio.file.Path
 
 internal class SourceDownload private constructor(val directory: Path, val packageId: String) {
     companion object {
-        fun prepare(parent: Path, pkg: PackageVersion): SourceDownload {
+        private fun localDirectory(path: Path): Boolean =
+            path.root?.toString()?.startsWith("\\\\") != true && EelProviderUtil.getEelDescriptor(path) == LocalEelDescriptor
+
+        fun prepare(parent: Path, pkg: PackageVersion, isLocal: (Path) -> Boolean = ::localDirectory): SourceDownload {
             val id = "${pkg.name}-${pkg.number}"
             require(Regex("""[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*-[0-9]+(?:\.[0-9]+)*""").matches(id))
-            return SourceDownload(Files.createTempDirectory(parent.toRealPath(), "hackage-"), id)
+            // A local project may still select a WSL folder or a link to a remote directory.
+            require(isLocal(parent)) { "Choose a local directory for Hackage sources" }
+            val destination = parent.toRealPath()
+            require(isLocal(destination)) { "Choose a local directory for Hackage sources" }
+            return SourceDownload(Files.createTempDirectory(destination, "hackage-"), id)
         }
     }
 
