@@ -65,10 +65,11 @@ jobs:
           ghcup list -t hls
           ghc --version
           ghcup install hls --set recommended
+          ghcup install ghc --set 9.10.3
           printf 'cradle:\n  direct:\n    arguments: []\n' > hie.yaml
           haskell-language-server-wrapper --version
           haskell-language-server-wrapper --probe-tools
           haskell-language-server-wrapper --project-ghc-version
           haskell-language-server-$(ghc --numeric-version) --version
-          ls ~/.ghcup/bin/haskell-language-server-*
-          ls ~/.ghcup/hls/*/lib/haskell-language-server*/bin/ || true
+          ls "$(ghcup whereis basedir)"/bin/haskell-language-server-*
+          ls "$(ghcup whereis basedir)"/hls/*/lib/haskell-language-server*/bin/ || true
