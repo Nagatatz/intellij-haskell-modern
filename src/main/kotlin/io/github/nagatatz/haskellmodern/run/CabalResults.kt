@@ -82,8 +82,11 @@ internal object CabalResults {
             // A group label may itself end in a status. Look for a child result before treating
             // the indented block as diagnostics (tasty) or a pending reason (Hspec).
             // In tasty-hunit the source position introduces an opaque failure message.
-            val locatedFailure = summary == null && deeper && match?.groupValues?.get(2) == "FAIL" && location(next) != null
-            val group = deeper && !pending && !locatedFailure && (match == null || summary != null ||
+            // A test name can also start with a position, e.g. "Unit.hs:5:1: FAIL".
+            val failurePosition = if (summary == null && deeper && match?.groupValues?.get(2) == "FAIL") {
+                location(next, standalone = true)
+            } else null
+            val group = deeper && !pending && failurePosition == null && (match == null || summary != null ||
                 lines.subList(i + 1, lines.size).asSequence().takeWhile { it.length - it.trimStart().length > indent }
                     .any { tasty.matches(it.trimStart()) })
             if (group) {
@@ -101,7 +104,7 @@ internal object CabalResults {
             }
             val position = if (outcome == Outcome.FAIL) {
                 failed++
-                if (summary == null) location(next)
+                if (summary == null) failurePosition
                 else locations[match?.groupValues?.get(3)?.toIntOrNull() ?: failed]
             } else null
             results.add(CabalResult(listOf(suite) + groups.map { it.second }, match?.groupValues?.get(1) ?: value, outcome, position))
@@ -116,9 +119,10 @@ internal object CabalResults {
         return results
     }
 
-    private fun location(line: String): String? {
+    private fun location(line: String, standalone: Boolean = false): String? {
         val value = line.trim()
         val text = lineOnly.matchEntire(value)?.let { it.groupValues[1] + ":1:" } ?: value
-        return text.takeIf { GhcLocation.parse(it) != null }
+        val parsed = GhcLocation.parse(text) ?: return null
+        return text.takeIf { !standalone || parsed.range.last == text.removeSuffix(":").lastIndex }
     }
 }
