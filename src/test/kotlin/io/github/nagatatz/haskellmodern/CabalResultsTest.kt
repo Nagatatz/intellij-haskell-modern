@@ -61,6 +61,19 @@ class CabalResultsTest {
         }
     }
 
+    @Test fun namesAreNotSummaryMarkers() {
+        val log = suite("numbers\n  parse: OK: FAIL\n    Unit.hs:5:\n    expected: 2\n1 out of 1 tests failed (0.00s)")
+        val failure = CabalResults.parse(log).single()
+        assertEquals("parse: OK", failure.name)
+        assertEquals(Outcome.FAIL, failure.outcome)
+        assertEquals("Unit.hs:5:1:", failure.location)
+        assertTrue(CabalResults.parse(log.replace("1 out of 1 tests failed", "All 1 tests passed")).isEmpty())
+        val tasty = suite("Finished in time\n  fast: OK\nAll 1 tests passed (0.00s)").replace(": FAIL", ": PASS")
+        assertEquals(listOf("unit", "Finished in time"), CabalResults.parse(tasty).single().path)
+        val hspec = suite("Failures:\n  works [✔]\nFinished in 0.1 seconds\n1 example, 0 failures").replace(": FAIL", ": PASS")
+        assertEquals(listOf("unit", "Failures:"), CabalResults.parse(hspec).single().path)
+    }
+
     @Test fun exhaustiveTwoGroups() {
         // Both outputs, every outcome pair and either a common parent or a sibling group.
         for (hspec in listOf(false, true)) for (same in listOf(false, true)) {
