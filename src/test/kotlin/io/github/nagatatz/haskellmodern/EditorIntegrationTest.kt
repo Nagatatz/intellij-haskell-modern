@@ -40,6 +40,10 @@ class EditorIntegrationTest : BasePlatformTestCase() {
         }
         absent("demo.cabal", "library\n  build-depends:\n    type<caret>", "type")
         absent("demo.cabal", "library\n  build-depends: base,\n    -- comment\n\n    type<caret>", "type")
+        absent("demo.cabal", "description:\n  library for parsing\n  type<caret>", "type")
+        absent("demo.cabal", "description:\n  if enabled\n    type<caret>", "type")
+        absent("demo.cabal", "description:\n  example: demo\n  type<caret>", "type")
+        absent("demo.cabal", "x-demo2:\n  if enabled\n  type<caret>", "type")
         absent("demo.cabal", "library\n  -- type<caret>", "type")
         absent("demo.cabal", "library\n  build-depends: type<caret>", "type")
         absent("cabal.project", "packages:\n  packag<caret>", "packages")
@@ -47,6 +51,8 @@ class EditorIntegrationTest : BasePlatformTestCase() {
         absent("Main.hs", "  type<caret>", "type")
         complete("demo.cabal", "library\n  build-depends:\n    base\n  ghc-opt<caret>",
             "ghc-options: ", "library\n  build-depends:\n    base\n  ghc-options: ")
+        complete("demo.cabal", "description: text\nlibrary\n  buildable: True\n  if flag(demo)\n    ghc-opt<caret>",
+            "ghc-options: ", "description: text\nlibrary\n  buildable: True\n  if flag(demo)\n    ghc-options: ")
     }
 
     fun testToolchainActionRequiresATrustedProject() {

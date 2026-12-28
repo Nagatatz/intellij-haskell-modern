@@ -8,7 +8,6 @@ import com.intellij.codeInsight.template.TemplateActionContext
 import com.intellij.codeInsight.template.TemplateContextType
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.project.DumbAware
-import io.github.nagatatz.haskellmodern.cabal.CabalLexer
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellTokenTypes
@@ -58,18 +57,20 @@ internal object Suggestions {
         return Choices(prefix, fields.map { "$it: " })
     }
 
-    private val header = Regex("""[a-zA-Z][a-zA-Z-]*[ \t]*:""")
+    private val header = Regex("""[a-zA-Z][a-zA-Z0-9-]*[ \t]*:""")
 
-    /** Cabal field values can continue over blank lines, comments and other values. */
+    /** Follow only indentation ancestors. Prose inside a field may resemble a stanza or a field. */
     fun continuesValue(doc: Document, line: Int, indent: Int): Boolean {
-        if (indent == 0) return false
+        var depth = indent
         for (i in line - 1 downTo 0) {
+            if (depth == 0) break
             val raw = doc.charsSequence.subSequence(doc.getLineStartOffset(i), doc.getLineEndOffset(i))
             val content = raw.trimStart()
             if (content.isEmpty() || content.startsWith("--")) continue
-            if (header.matchesAt(content, 0)) return indent > raw.length - content.length
-            val word = content.takeWhile { !it.isWhitespace() }.toString().lowercase()
-            if (word in CabalLexer.SECTIONS || word in CabalLexer.CONDITIONALS) return false
+            val level = raw.length - content.length
+            if (level >= depth) continue
+            if (header.matchesAt(content, 0)) return true
+            depth = level
         }
         return false
     }
