@@ -64,7 +64,7 @@ class HaskellUiTest {
                 }
             }
             invokeAction("ActivateHoogleToolWindow", false)
-            val opened = guessOpenedProject()
+            val opened = checkNotNull(guessOpenedProject())
             for ((mode, expected) in listOf(
                 "ok" to "Local index updated",
                 "fail" to "Hoogle failed (exit code 1)",
@@ -82,9 +82,9 @@ class HaskellUiTest {
                         Thread.sleep(30)
                     }
                     check(Files.exists(marker))
-                    val work = getProgressIndicators(opened).single { it.first.getTitle().contains("Updating local Hoogle index") }
-                    check(work.first.isCancellable())
-                    cast(work.second, HoogleTaskProgress::class).cancel()
+                    val work = getProgressIndicators(opened).single { it.first?.getTitle()?.contains("Updating local Hoogle index") == true }
+                    check(work.first?.isCancellable() == true)
+                    cast(checkNotNull(work.second), HoogleTaskProgress::class).cancel()
                     println("CHECK IDE progress cancellation requested")
                 }
                 ideFrame {
