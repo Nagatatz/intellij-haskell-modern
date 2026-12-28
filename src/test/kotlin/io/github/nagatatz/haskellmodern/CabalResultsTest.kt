@@ -79,7 +79,7 @@ class CabalResultsTest {
                 }
                 val tests = CabalResults.parse(suite(lines))
                 assertEquals(lines, outcomes, tests.map { it.outcome })
-                assertEquals(lines, if (same) "A" else "B", tests.last().path.last())
+                assertEquals(lines, listOf("unit", if (same) "A" else "B"), tests.last().path)
             }
         }
     }
