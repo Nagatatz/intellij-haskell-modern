@@ -74,18 +74,24 @@ internal object Suggestions {
         return Choices(prefix, fields.map { "$it: " })
     }
 
-    private val header = Regex("""[a-zA-Z][a-zA-Z0-9-]*[ \t]*:""")
+    private val header = Regex("""[a-zA-Z][a-zA-Z0-9_-]*[ \t]*:""")
 
     // An explicit stanza may have no indentation, or put its opening brace on a separate line.
     private fun insideExplicitSection(doc: Document, line: Int): Boolean {
         val previous = doc.charsSequence.subSequence(0, doc.getLineStartOffset(line))
         if ('{' !in previous) return false
         var depth = 0
+        var fieldIndent = -1
         for (raw in previous.lineSequence()) {
-            val text = raw.substringBefore("--").trimStart()
+            val content = raw.trimStart()
+            if (content.isEmpty() || content.startsWith("--")) continue
+            val indent = raw.length - content.length
+            // Field continuations are opaque even when the prose looks like a stanza or an option ends in }.
+            if (fieldIndent >= 0 && indent > fieldIndent) continue
+            fieldIndent = if (header.matchesAt(content, 0)) indent else -1
+            if (fieldIndent >= 0) continue
+            val text = content.substringBefore("--")
             if ('{' !in text && '}' !in text) continue
-            // Braces in a field or its options (e.g. ghc-options: -DEND=}) are data.
-            if (header.matchesAt(text, 0)) continue
             val word = text.takeWhile { it.isLetterOrDigit() || it == '-' }.lowercase()
             if (!text.startsWith('{') && !text.startsWith('}') &&
                 word !in CabalLexer.SECTIONS && word !in CabalLexer.CONDITIONALS) continue
