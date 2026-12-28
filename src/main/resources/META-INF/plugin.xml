@@ -12,7 +12,9 @@
           fast lexer-based highlighting, commenter, brace matching</li>
       <li>HLS: diagnostics, completion, go to definition, references, rename, code actions, formatting
           (ormolu / fourmolu / stylish-haskell), hlint, semantic highlighting, inlay hints</li>
-      <li>HLS auto-detection from PATH or ghcup, works in WSL / Dev Containers</li>
+      <li>HLS detection via PATH or ghcup. WSL and Dev Container paths still need end-to-end testing.</li>
+      <li>Cabal run configurations, GHC error links, interactive REPL actions and toolchain diagnostics</li>
+      <li>Cabal and pragma completion, plus Haskell live templates</li>
       <li>Hoogle tool window and <i>Search Hoogle</i> action (Alt+Shift+H); hoogle.haskell.org, a local
           <code>hoogle server</code> or the <code>hoogle</code> CLI</li>
       <li>Quick Documentation from HLS, with Hoogle / Hackage fallback</li>

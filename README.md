@@ -11,7 +11,9 @@ Modern Haskell support for IntelliJ IDEA, inspired by the archived IntelliJ-Hask
 
 - Haskell and Cabal file types with syntax highlighting, commenting and brace matching
 - Haskell Language Server via the built-in IntelliJ LSP client: diagnostics, completion, navigation, rename, formatting (ormolu / fourmolu / stylish-haskell, cabal-gild / cabal-fmt), hlint code actions
-- Works with local, WSL and Dev Container projects; HLS is detected from PATH or ghcup
+- HLS detection via PATH or ghcup. WSL and Dev Container paths still need end-to-end testing.
+- Cabal run configurations, GHC error links, interactive REPL actions and toolchain diagnostics
+- Cabal and pragma completion, plus Haskell live templates
 - Hoogle tool window and *Search Hoogle* action (Alt+Shift+H) using the Hoogle JSON API, a custom Hoogle server, or a local `hoogle` CLI
 - Quick Documentation from HLS, falling back to Hoogle with Hackage links when HLS has no docs
 <!-- Plugin description end -->
