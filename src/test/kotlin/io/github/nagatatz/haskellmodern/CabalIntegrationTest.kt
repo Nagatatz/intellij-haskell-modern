@@ -1,7 +1,15 @@
 package io.github.nagatatz.haskellmodern
 
 import com.intellij.execution.configurations.ConfigurationTypeUtil
+import com.intellij.execution.filters.TextConsoleBuilderFactory
 import com.intellij.execution.process.NopProcessHandler
+import com.intellij.execution.process.ProcessOutputType
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.treeStructure.Tree
+import io.github.nagatatz.haskellmodern.run.CabalTestConsole
+import io.github.nagatatz.haskellmodern.run.GhcFilter
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.components.service
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
@@ -52,7 +60,8 @@ class CabalIntegrationTest : BasePlatformTestCase() {
                 config.command = operation
                 config.target = if (iteration % 2 == 0) "exe:demo$id" else ""
                 config.arguments = ParametersListUtil.join(params)
-                val expected = listOf(operation.name.lowercase()) + listOf(config.target).filter { it.isNotBlank() } + params
+                val expected = listOf(operation.name.lowercase()) + listOf(config.target).filter { it.isNotBlank() } +
+                    (if (operation == CabalCommand.TEST) listOf("--test-show-details=always") else emptyList()) + params
                 val line = config.createCommandLine(exe, root)
                 val trace = "seed=$seed command=$operation iteration=$iteration"
                 assertEquals(trace, exe.toString(), line.exePath)
@@ -73,6 +82,30 @@ class CabalIntegrationTest : BasePlatformTestCase() {
             link.descriptor(project).navigateIn(editor)
             assertEquals(message, source.indexOf("missing"), editor.caretModel.offset)
             assertEquals(message, 10, editor.caretModel.logicalPosition.column)
+        }
+    }
+
+    fun testResultsPreserveConsoleAcrossOutputChunks() {
+        val log = "Test suite demo: RUNNING...\ngroup\n  item: OK\nAll 1 tests passed (0.1s)\nTest suite demo: PASS"
+        for (text in listOf("unrecognized output", log)) {
+            val delegate = TextConsoleBuilderFactory.getInstance().createBuilder(project).console
+            val console = CabalTestConsole(project, delegate, GhcFilter(Path.of(".")))
+            Disposer.register(testRootDisposable, console)
+            val process = NopProcessHandler()
+            console.attachToProcess(process)
+            process.startNotify()
+            for (chunk in text.chunked(5)) process.notifyTextAvailable(chunk, ProcessOutputType.STDOUT)
+            process.destroyProcess()
+            PlatformTestUtil.dispatchAllEventsInIdeEventQueue()
+            val split = console.component
+            assertSame(delegate.component, split.secondComponent)
+            if (text != log) {
+                assertNull(split.firstComponent)
+            } else {
+                val tree = (split.firstComponent as JBScrollPane).viewport.view as Tree
+                assertEquals("PASS 1  FAIL 0  PENDING 0", tree.model.root.toString())
+                assertEquals("demo", tree.model.getChild(tree.model.root, 0).toString())
+            }
         }
     }
 

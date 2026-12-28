@@ -1,5 +1,6 @@
 package io.github.nagatatz.haskellmodern.lsp
 
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
@@ -7,6 +8,7 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
+import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.EelProviderUtil
 import java.nio.file.Files
@@ -68,6 +70,35 @@ object HlsLocator {
             }
         }
         return null
+    }
+
+    internal fun configurePath(project: Project, tool: Located, line: GeneralCommandLine) {
+        if (!tool.fromGhcup) return
+        val descriptor = descriptor(project)
+        val sep = if (descriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows) ";" else ":"
+        val bin = tool.targetPath.substringBeforeLast('/').substringBeforeLast('\\')
+        val path = try {
+            val eel = EelProviderUtil.toEelApiBlocking(descriptor)
+            runBlockingMaybeCancellable { eel.exec.fetchLoginShellEnvVariables() }["PATH"]
+        } catch (e: Exception) {
+            if (descriptor == LocalEelDescriptor) System.getenv("PATH") else null
+        }
+        line.withEnvironment("PATH", if (path.isNullOrEmpty()) bin else "$bin$sep$path")
+    }
+
+    /** Search the wrapper's effective PATH, including the ghcup prefix only when it was added at launch. */
+    internal fun wrapperCandidate(project: Project, wrapper: Located, name: String): Located? {
+        val descriptor = descriptor(project)
+        val eel = EelProviderUtil.toEelApiBlocking(descriptor)
+        if (wrapper.fromGhcup) {
+            val suffix = if (descriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows) ".exe" else ""
+            val file = wrapper.exe.resolveSibling(name + suffix)
+            if (Files.isRegularFile(file) && Files.isExecutable(file)) {
+                return Located(file, file.asEelPath().toString(), true)
+            }
+        }
+        val file = runBlockingMaybeCancellable { eel.exec.findExeFilesInPath(name) }.firstOrNull() ?: return null
+        return Located(file.asNioPath(), file.toString(), false)
     }
 
     /** ~/.ghcup/bin (Windows の場合 C:\ghcup\bin も) */

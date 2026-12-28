@@ -7,7 +7,6 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.ShowSettingsUtil
-import com.intellij.openapi.progress.runBlockingMaybeCancellable
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -64,21 +63,8 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
             .withParameters(ParametersListUtil.parse(settings.hlsExtraArgs))
             .withCharset(Charsets.UTF_8)
         project.basePath?.let { cmd.withWorkingDirectory(java.nio.file.Path.of(it)) }
-        if (located.fromGhcup) {
-            // GUI から起動した IDE / コンテナで PATH に ghcup が無い場合、ghc や cabal も見つからないため補う
-            val sep = if (eelDescriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows) ";" else ":"
-            val binDir = located.targetPath.substringBeforeLast('/').substringBeforeLast('\\')
-            val basePath = loginShellPath()
-            cmd.withEnvironment("PATH", if (basePath.isNullOrEmpty()) binDir else "$binDir$sep$basePath")
-        }
+        HlsLocator.configurePath(project, located, cmd)
         return cmd
-    }
-
-    private fun loginShellPath(): String? = try {
-        val eel = EelProviderUtil.toEelApiBlocking(eelDescriptor)
-        runBlockingMaybeCancellable { eel.exec.fetchLoginShellEnvVariables() }["PATH"]
-    } catch (e: Exception) {
-        if (isRemote) null else System.getenv("PATH")
     }
 
     // ---- Dev Container / WSL 対応: IDE 側 (routed) パス <-> ターゲット側パス ----
