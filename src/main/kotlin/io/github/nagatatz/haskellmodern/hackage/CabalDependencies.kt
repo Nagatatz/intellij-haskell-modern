@@ -30,6 +30,8 @@ internal object CabalDependencies {
             val text = content.substringBefore("--").trimEnd()
             return if (text.isEmpty()) null else Line(i, start, raw.length - content.length, text)
         }
+        // Whitespace and comments can separate stanzas. Never infer an edit target there.
+        if (editing && read(line) == null) return null
         val header = (line downTo 0).asSequence().mapNotNull(::read).firstOrNull { it.indent == 0 } ?: return null
         if (!stanza.matches(header.text)) return null
         if (editing && header.text.startsWith("common ", ignoreCase = true)) return null
