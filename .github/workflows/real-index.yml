@@ -1,0 +1,27 @@
+name: Real Hackage index and Cabal source
+on:
+  push:
+    branches: [test/15-real-index]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Search, fetch and open
+        run: |
+          cabal update
+          export HACKAGE_INDEX="$(find "$HOME/.cache/cabal" "$HOME/.cabal" -name 01-index.tar -print -quit 2>/dev/null || true)"
+          export TEST_CABAL="$(command -v cabal)"
+          ls -l "$HACKAGE_INDEX"
+          ./gradlew --no-daemon --max-workers=2 test --tests '*RealIndexTest'
+      - if: always()
+        run: grep -E 'CHECK |<failure' build/test-results/test/*RealIndexTest.xml | cut -c1-300
