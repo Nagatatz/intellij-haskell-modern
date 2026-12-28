@@ -5,6 +5,8 @@ from xml.etree import ElementTree
 
 root = Path("src/main/kotlin/io/github/nagatatz/haskellmodern")
 mutations = [
+    ("editor/HaskellCompletions", "if (insideExplicitSection(doc, line)) return null", "", "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
+    ("editor/ToolchainAction", "if (configured.isNotBlank())", "if (false)", "EditorSupportTest.configuredPathFailureIsDistinctFromAutomaticLookup"),
     ("run/CabalRunConfiguration", ".withParameters(command.arguments(target, arguments))", ".withParameters(emptyList<String>())", "CabalIntegrationTest.testLaunchProperties"),
     ("editor/HaskellCompletions", "if (header.matchesAt(content, 0)) return null", 'if (header.matchesAt(content, 0)) return "library"', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
     ("editor/HaskellCompletions", "if (level >= depth) continue", 'if (content.startsWith("library ")) return "library" else if (level >= depth) continue', "EditorIntegrationTest.testFieldSuggestionsAreAbsentInValuesAndOtherContexts"),
@@ -14,7 +16,7 @@ mutations = [
     ("run/Cabal", "return nearestPackage", "return null", "CabalRunTest.exhaustiveThreeDirectoryModel"),
     ("run/Cabal", "row - 1, col - 1", "row, col - 1", "CabalRunTest.ghcLocationProperties"),
     ("editor/HaskellCompletions", "-> projectFields", "-> packageFields", "EditorSupportTest.cabalFieldBoundaries"),
-    ("editor/HaskellCompletions", "it.isLetterOrDigit() || it == '-'", "it.isLetterOrDigit()", "EditorSupportTest.pragmaBoundaries"),
+    ("editor/HaskellCompletions", "body.takeLastWhile { it.isLetterOrDigit() || it == '-' }", "body.takeLastWhile { it.isLetterOrDigit() }", "EditorSupportTest.pragmaBoundaries"),
     ("lsp/HlsClientDescriptor", "(options.inlayHints)", "(!options.inlayHints)", "HlsCapabilitiesTest.allCapabilityCombinations"),
     ("lsp/HlsClientDescriptor", "(options.codeLens)", "(!options.codeLens)", "HlsCapabilitiesTest.allCapabilityCombinations"),
     ("hoogle/LocalHoogleIndex", '"generate", "--local"', '"generate"', "HoogleIndexTest.pathsAndArgumentsAreIndependent"),
