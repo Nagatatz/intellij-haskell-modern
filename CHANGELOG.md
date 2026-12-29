@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Enable HLS rename and optional semantic highlighting for files parsed by the Haskell plugin.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
