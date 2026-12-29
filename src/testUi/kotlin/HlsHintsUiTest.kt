@@ -50,7 +50,7 @@ class HlsHintsUiTest {
         val signatures = labels.filter { "plus$index :: Int -> Int" in it }
         val evaluations = labels.filter { "Evaluate" in it || "Refresh" in it }
         val blocks = editor.getInlayModel().getBlockElementsInRange(0, text.length).filterNotNull()
-        val match = (if (options.hints) hints.size == 1 && expectedType in hints.single() else hints.isEmpty()) &&
+        val match = hints == (if (options.hints) listOf(expectedType) else emptyList()) &&
             (if (options.lenses) signatures.size == 1 else blocks.isEmpty()) &&
             evaluations.size == (if (options.lenses && options.eval) 1 else 0)
         if (match) println("CHECK $index $options offset=$offset hints=$hints signatures=$signatures eval=$evaluations")
@@ -99,7 +99,13 @@ class HlsHintsUiTest {
                 ideFrame {
                     codeEditor {
                         // Change both the top-level name and the local type to catch stale results.
-                        if (index > 0) text = source(index)
+                        if (index > 0) {
+                            // Editing invalidates cached lenses and could mask a stale Evaluate link.
+                            check(await { matches(index - 1, options) }) { "stale before edit: phase=$index $options" }
+                            check(text == source(index - 1))
+                            println("CHECK applied before edit: phase=$index $options")
+                            text = source(index)
+                        }
                         invokeAction("SaveAll")
                         check(await { matches(index, options) }) {
                             "phase=$index $options hints=${getInlayHints(false)} labels=${getAllTexts { it.text.isNotBlank() }.map { it.text }}"

@@ -100,7 +100,9 @@ Haskell の正確なパースはレイアウト規則・拡張が多く、独自
   Hoogle への問い合わせや式の実行は行わない。名前の一致する1行の型だけを表示し、編集・クライアントの交代・エディタ終了で古い結果を破棄する。
 - 設定（formatter、cabal formatter、hlint、セマンティックトークン、追加 JSON）は
   `workspace/configuration` と `initializationOptions` の両方で `{"haskell": {...}}` として送る。
-  変更時は `didChangeConfiguration` を送信、パス・引数・トークン・インレイヒント・コードレンズ設定の変更時のみサーバ再起動。
+  パス・引数・トークン・インレイヒント・コードレンズ設定が変わったときはサーバを再起動する。
+  コードレンズが有効な間は、追加 JSON を反映した `plugin.eval` の変更でも再起動し、未編集のファイルに残る評価リンクを更新する。
+  その他の変更は `didChangeConfiguration` で通知する。
 - ステータスバーの LSP ウィジェットから設定画面を開ける。Tools メニューに **Restart Haskell Language Server**。
 
 ### 3.4 ドキュメント（Quick Documentation）
