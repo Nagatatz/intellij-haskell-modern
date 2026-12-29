@@ -26,11 +26,15 @@ import com.intellij.platform.lsp.api.customization.LspInlayHintSupport
 import com.intellij.platform.lsp.api.customization.LspCustomization
 import com.intellij.platform.lsp.api.customization.LspHoverCustomizer
 import com.intellij.platform.lsp.api.customization.LspHoverDisabled
+import com.intellij.platform.lsp.api.customization.LspRenameCustomizer
+import com.intellij.platform.lsp.api.customization.LspRenameSupport
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensCustomizer
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensDisabled
 import com.intellij.platform.lsp.api.customization.LspSemanticTokensSupport
+import com.intellij.psi.PsiFile
 import com.intellij.util.execution.ParametersListUtil
 import io.github.nagatatz.haskellmodern.cabal.CabalFileType
+import io.github.nagatatz.haskellmodern.lang.HaskellFile
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import io.github.nagatatz.haskellmodern.settings.ClientOptions
 import io.github.nagatatz.haskellmodern.settings.HaskellSettings
@@ -126,8 +130,16 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
 internal class HaskellCustomization(options: ClientOptions) : LspCustomization() {
     // Quick Documentation supplies the Hoogle fallback, so avoid a duplicate hover.
     override val hoverCustomizer: LspHoverCustomizer = LspHoverDisabled
+
+    // IDEA 2026.2 defaults both features to plain text and TextMate. Our files have their own PSI.
+    override val renameCustomizer: LspRenameCustomizer = object : LspRenameSupport() {
+        override fun shouldRunRename(psiFile: PsiFile): Boolean = psiFile is HaskellFile
+    }
     override val semanticTokensCustomizer: LspSemanticTokensCustomizer =
-        if (options.semanticTokens) LspSemanticTokensSupport() else LspSemanticTokensDisabled
+        if (options.semanticTokens) object : LspSemanticTokensSupport() {
+            override fun shouldAskServerForSemanticTokens(psiFile: PsiFile): Boolean = psiFile is HaskellFile
+        } else LspSemanticTokensDisabled
+
     override val inlayHintCustomizer: LspInlayHintCustomizer =
         if (options.inlayHints) LspInlayHintSupport() else LspInlayHintDisabled
     override val codeLensCustomizer: LspCodeLensCustomizer =
