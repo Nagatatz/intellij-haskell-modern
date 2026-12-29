@@ -27,6 +27,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.awt.event.HierarchyEvent
+import java.awt.event.HierarchyListener
 
 internal class HaskellHintEditors : EditorFactoryListener {
     override fun editorCreated(event: EditorFactoryEvent) {
@@ -60,6 +62,7 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
         editors[editor] = session
         Disposer.register(this, session)
         editor.document.addDocumentListener(session, session)
+        editor.contentComponent.addHierarchyListener(session)
         session.update()
     }
 
@@ -71,19 +74,31 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
     override fun dispose() = editors.clear()
 
     fun refresh() {
-        scope.launch(Dispatchers.EDT) { editors.values.forEach { it.update() } }
+        scope.launch(Dispatchers.EDT) { updateAll() }
+    }
+
+    // An imported binding may have changed. Cancel old requests even in unedited consumers.
+    private fun updateAll() {
+        editors.values.forEach { it.update() }
     }
 
     private fun enabled() = HaskellSettings.state.inlayHintsEnabled &&
         InlayHintsSettings.instance().hintsShouldBeShown(HaskellLanguage)
 
-    private inner class Session(val editor: Editor) : DocumentListener, Disposable {
+    private inner class Session(val editor: Editor) : DocumentListener, HierarchyListener, Disposable {
         private val shown = mutableListOf<Inlay<*>>()
         private var pending: Job? = null
 
-        override fun documentChanged(event: DocumentEvent) = update()
+        override fun documentChanged(event: DocumentEvent) = updateAll()
 
-        override fun dispose() = clear()
+        override fun hierarchyChanged(event: HierarchyEvent) {
+            if (event.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L) update()
+        }
+
+        override fun dispose() {
+            editor.contentComponent.removeHierarchyListener(this)
+            clear()
+        }
 
         private fun clear() {
             pending?.cancel()
@@ -93,7 +108,8 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
 
         fun update() {
             clear()
-            if (!enabled()) return
+            // Hidden tabs fetch fresh types when they become visible again.
+            if (!editor.contentComponent.isShowing || !enabled()) return
             pending = scope.launch(Dispatchers.EDT) {
                 delay(500)
                 val file = editor.virtualFile ?: return@launch
