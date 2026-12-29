@@ -123,10 +123,18 @@ class HaskellUiTest {
                 } finally {
                     val descriptors = manager.getAllDescriptors().filter { it.getDisplayName().contains("Cabal REPL") }
                     println("CHECK Run tab ${descriptors.map { it.getDisplayName() }}")
-                    descriptors.mapNotNull { it.getProcessHandler() }.forEach {
-                        if (!it.isProcessTerminated()) it.destroyProcess()
-                        results["stopped"] = it.waitFor(8000L)
-                    }
+                    val handler = checkNotNull(descriptors.single().getProcessHandler())
+                    val repl = xx("//div[@class='EditorComponentImpl']", JEditorUiComponent::class.java)
+                        .list().single { it.text.contains("GHCi, version") }
+                    repl.click()
+                    repl.moveCaretToOffset(repl.text.length)
+                    keyboard { typeText(":quit") }
+                    keyboard { enter() }
+                    val exited = await(20) { handler.isProcessTerminated() }
+                    val exitCode = handler.getExitCode()
+                    println("CHECK :quit terminated=$exited code=$exitCode console=${console().takeLast(140).lines()}")
+                    results["stopped"] = exited && exitCode == 0
+                    if (!exited) handler.destroyProcess()
                 }
                 invokeAction("ActivateHoogleToolWindow", false)
                 button("Update local index").click()
