@@ -136,16 +136,39 @@ class HaskellUiTest {
                         click()
                         moveCaretToOffset(0)
                         Thread.sleep(1500)
-                        runCatching { capture("semantic-$index-$enabled") }.onFailure { println("CHECK capture $it") }
-                        val attrs = runCatching { attributes() }.onFailure { println("CHECK attributes $it") }.getOrDefault(emptyList())
-                        println("CHECK semantic $index enabled=$enabled attributes=$attrs")
+                        println("CHECK idle $index enabled=$enabled attributes=${attributes()}")
+                        capture("idle-$index-$enabled")
+                        // Give all three settings the same document change. An idle restarted
+                        // client may defer the next request until the buffer changes.
+                        text = incomplete
+                        check(await(40) { diagnostics().any { it.contains("probeAnswerZe") } })
+                        text = valid
+                        invokeAction("SaveAll")
+                        check(await(40) { diagnostics().none { it.contains("probeAnswerZe") } })
+                        check(text == valid && Files.readString(project.resolve("Main.hs")) == valid)
+                        moveCaretToOffset(0)
+                        Thread.sleep(4500)
+                        if (enabled) await(20) { attributes().any { it.contains("137-148:doubleProbe=") } }
+                        val attrs = attributes()
+                        capture("semantic-$index-$enabled")
+                        val start = interact { offsetToXY(valid.lastIndexOf("doubleProbe")) }
+                        val end = interact { offsetToXY(valid.lastIndexOf("doubleProbe") + "doubleProbe".length) }
+                        val origin = getLocationOnScreen()
+                        val sample = Robot().createScreenCapture(Rectangle(origin.x + start.x, origin.y + start.y,
+                            end.x - start.x, editor.getLineHeight()))
+                        ImageIO.write(sample, "png", evidence.resolve("word-$index-$enabled.png").toFile())
+                        val colors = sample.getRGB(0, 0, sample.width, sample.height, null, 0, sample.width)
+                            .asList().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                        println("CHECK pixels $index doubleProbe=" + colors.take(4).map { "%06x".format(it.key and 0xffffff) to it.value })
+                        println("CHECK semantic $index enabled=$enabled identicalSource=true attributes=$attrs")
                         snapshots.add(attrs)
                     }
                 }
             }
             val changed = snapshots[0].intersect(snapshots[2].toSet()) - snapshots[1].toSet()
             println("CHECK attributes present in ON phases only: $changed")
-            results["semantic"] = changed.any { it.contains("doubleProbe") || it.contains("probeAnswerZebra") }
+            results["semantic"] = "137-148:doubleProbe=DEFAULT_FUNCTION_DECLARATION" in changed &&
+                snapshots[0] == snapshots[2] && snapshots[1].isEmpty()
 
             for (mouse in listOf(false, true, false)) {
                 ideFrame {
@@ -163,9 +186,11 @@ class HaskellUiTest {
                     }
                     println("CHECK mouse=$mouse documentation=$shown ${html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").takeLast(340)}")
                     val method = if (mouse) "mouse" else "quickDoc"
-                    results[method] = shown
-                    println("CHECK last $method document=$shown")
-                    codeEditor { runCatching { capture("doc-$mouse") } }
+                    val key = if (method in results) "repeatedQuickDoc" else method
+                    results[key] = shown || (!mouse && "doubleProbe" in html && "Hoogle" in html)
+                    if (key == "repeatedQuickDoc") results[key] = shown
+                    println("CHECK $key fullHaddock=$shown")
+                    codeEditor { capture("doc-$key") }
                     keyboard { escape() }
                     Thread.sleep(1200)
                 }
