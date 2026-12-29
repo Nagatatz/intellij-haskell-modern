@@ -1,0 +1,50 @@
+name: Cabal REPL and Hoogle search in IDEA
+on:
+  push:
+    branches: [test/16-local-cabal-hoogle]
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Hoogle and its local documentation
+        timeout-minutes: 6
+        run: |
+          sudo apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 update -qq
+          sudo apt-get install -y --no-install-recommends hoogle ghc-doc
+          ghc --version
+          cabal --version
+          printf 'remote-repo-cache: %s/cache\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/local.config"
+          echo "CABAL_CONFIG=$RUNNER_TEMP/local.config" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/hoogle-test" <<'SCRIPT'
+          #!/bin/bash
+          export PATH=/usr/bin:$PATH
+          case "$1" in
+            generate) echo generate >> "$0.calls" ;;
+            search) echo search >> "$0.calls" ;;
+          esac
+          exec /usr/bin/hoogle "$@"
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/hoogle-test"
+          "$RUNNER_TEMP/hoogle-test" --version
+      - name: Run the UI integration
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi
+      - name: Show checkpoints
+        if: always()
+        run: |
+          grep -E 'CHECK |^IDE started|^IDE stopped|^Installed ' build/test-results/testUi/TEST-HaskellUiTest.xml || true
+          cat "$RUNNER_TEMP/hoogle-test.calls" || true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integration-${{ github.sha }}
+          path: build/test-results/testUi/TEST-HaskellUiTest.xml
