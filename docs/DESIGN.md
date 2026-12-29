@@ -73,7 +73,7 @@ AtCoder など競技プログラミング向けの機能はスコープ外とす
 ### 3.1 技術スタック
 - **Kotlin**（JVM 21 ターゲット）
 - **IntelliJ Platform Gradle Plugin 2.x**（JetBrains 公式 intellij-platform-plugin-template ベース）
-  - `intellijIdea(platformVersion)` で 2026.2.3 に対してビルド、`sinceBuild = 261.26222`（2026.1.4）
+  - `intellijIdea(platformVersion)` で 2026.1.4 に対してビルド、`sinceBuild = 261.26222`（2026.1.4）
   - `bundledModule("intellij.platform.lsp")` で LSP API に依存、plugin.xml で `com.intellij.modules.lsp`
   - Plugin Verifier（`verifyPlugin`）、changelog プラグイン、JUnit4 + `BasePlatformTestCase`
 - 外部ライブラリは追加しない（JSON は IDE 同梱の Gson、HTTP は `HttpRequests`）
@@ -89,7 +89,7 @@ Haskell の正確なパースはレイアウト規則・拡張が多く、独自
   `haskell-language-server-wrapper` / `haskell-language-server` を探索。リモート（Eel）ならコンテナ内のパスとして解決。
 - `HlsClientDescriptor`：`ProjectWideLspClientDescriptor` を継承。`--lsp` 起動、ghcup 由来なら
   ログインシェルの PATH に ghcup bin を前置（ghc / cabal を HLS が見つけられるように）。
-  Eel リモート時は `getFilePath` / `findLocalFileByPath` でコンテナ内パス ⇄ IDE の VFS パスを変換。
+  Eel リモート時は `getFileUri` / `findLocalFileByPath` でコンテナ内パス ⇄ IDE の VFS パスを変換。
 - IDEA 2026.2.3 の内蔵 LSP は、既定ではプレーンテキストと TextMate にだけ名称変更とセマンティックトークンを許可する。
   本プラグインは独自の PSI を持つため、`HaskellCustomization` で両機能の対象を `HaskellFile` に指定する。
   セマンティックトークンを無効にすると、名称変更は引き続き利用でき、着色はレキサが担当する。

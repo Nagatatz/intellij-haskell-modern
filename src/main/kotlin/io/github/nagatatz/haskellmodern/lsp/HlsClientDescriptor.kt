@@ -73,13 +73,17 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
 
     // ---- Dev Container / WSL 対応: IDE 側 (routed) パス <-> ターゲット側パス ----
 
-    override fun getFilePath(file: VirtualFile): String {
-        if (!isRemote) return super.getFilePath(file)
-        val nio = file.toNioPathOrNull() ?: return super.getFilePath(file)
+    override fun getFileUri(file: VirtualFile): String {
+        if (!isRemote) return super.getFileUri(file)
+        val nio = file.toNioPathOrNull() ?: return super.getFileUri(file)
         return try {
-            nio.asEelPath().toString()
-        } catch (e: Exception) {
-            super.getFilePath(file)
+            val target = nio.asEelPath()
+            if (target.descriptor != eelDescriptor) return super.getFileUri(file)
+            hlsFileUri(target.toString(), eelDescriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows)
+        } catch (_: com.intellij.platform.eel.path.EelPathException) {
+            super.getFileUri(file)
+        } catch (_: IllegalArgumentException) {
+            super.getFileUri(file)
         }
     }
 

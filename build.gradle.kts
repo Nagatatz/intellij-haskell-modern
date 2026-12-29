@@ -43,8 +43,8 @@ intellijPlatform {
     }
     pluginVerification {
         ides {
-            create(IntelliJPlatformType.IntellijIdea, "2026.1.4")
             create(IntelliJPlatformType.IntellijIdea, providers.gradleProperty("platformVersion"))
+            create(IntelliJPlatformType.IntellijIdea, "2026.2.3")
             create(IntelliJPlatformType.IntellijIdea, "2026.3.2")
         }
         failureLevel.addAll(
