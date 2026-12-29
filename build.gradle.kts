@@ -1,5 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask.FailureLevel
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -42,8 +43,16 @@ intellijPlatform {
     }
     pluginVerification {
         ides {
-            // recommended() は複数 IDE をダウンロードするため、ローカル検証では対象バージョンに限定
+            create(IntelliJPlatformType.IntellijIdea, "2026.1.4")
             create(IntelliJPlatformType.IntellijIdea, providers.gradleProperty("platformVersion"))
+            create(IntelliJPlatformType.IntellijIdea, "2026.3.2")
         }
+        failureLevel.addAll(
+            FailureLevel.INTERNAL_API_USAGES,
+            FailureLevel.OVERRIDE_ONLY_API_USAGES,
+            FailureLevel.NON_EXTENDABLE_API_USAGES,
+            FailureLevel.COMPATIBILITY_PROBLEMS,
+            FailureLevel.INVALID_PLUGIN,
+        )
     }
 }

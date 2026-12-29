@@ -56,6 +56,8 @@ python3 -B scripts/verify_zip.py
 (cd build/distributions && sha256sum -c intellij-haskell-modern-0.2.0.zip.sha256)
 ```
 
+開発版の `verifyPlugin` は同一の配布 ZIP を最低対応版の IDEA 2026.1.4、ビルド対象の 2026.2.3、2026.3.2 で検査します。互換性エラーに加え、内部 API、オーバーライド専用 API の呼び出し、継承禁止 API の継承を検出すると失敗します。3 版の IDE を初回にダウンロードします。
+
 ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの整合性、JAR 内のプラグイン ID・版・HLS 実装クラスを確認します。配布 JAR の全クラス名・内容を Gradle の instrumentCode 出力と照合し、JDK の javap でクラスを読み取り、IDE への登録、LSP インターフェース、fileOpened の引数とクライアント起動の呼び出しも検査します。別の版の ZIP が残っていると停止します。必要なファイルを退避し、`./gradlew clean` を実行してから再試行してください。
 
 [Verify plugin](https://github.com/Nagatatz/intellij-haskell-modern/actions/workflows/verify.yml) は PR、main、ワークフロー検証用の `ci/**` ブランチの更新ごとに同じ検査を実行します。成功した実行の `plugin-<commit SHA>` にインストール用 ZIP と SHA-256 ファイル、`reports-<commit SHA>` に生成済みのテスト・互換性レポートが入ります。成果物を展開し、上記のチェックサムをそのディレクトリで照合してください。署名と Marketplace 公開は別途確認します。
