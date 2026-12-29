@@ -28,6 +28,9 @@ class HlsFileUriTest {
 
     @Test
     fun reservedCharactersRoundTrip() {
+        checkPath("/src/e\u0301.hs")
+        checkPath("/src/é.hs")
+        checkPath("/src/📁/Main.hs")
         val alphabet = "a #%?+あ\\"
         for (first in alphabet) for (second in alphabet) checkPath("/src/$first$second.hs")
         val seed = 160261

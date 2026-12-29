@@ -14,8 +14,6 @@ import com.intellij.openapi.vfs.toNioPathOrNull
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.EelProviderUtil
 import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensDisabled

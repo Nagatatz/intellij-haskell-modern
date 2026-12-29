@@ -73,7 +73,7 @@ AtCoder など競技プログラミング向けの機能はスコープ外とす
 ### 3.1 技術スタック
 - **Kotlin**（JVM 21 ターゲット）
 - **IntelliJ Platform Gradle Plugin 2.x**（JetBrains 公式 intellij-platform-plugin-template ベース）
-  - `intellijIdea(platformVersion)` で 2026.1.4 に対してビルド、`sinceBuild = 261.26222`（2026.1.4）
+  - `intellijIdea(platformVersion)` で 2026.2.3 に対してビルド、`sinceBuild = 261.26222`（2026.1.4）
   - `bundledModule("intellij.platform.lsp")` で LSP API に依存、plugin.xml で `com.intellij.modules.lsp`
   - Plugin Verifier（`verifyPlugin`）、changelog プラグイン、JUnit4 + `BasePlatformTestCase`
 - 外部ライブラリは追加しない（JSON は IDE 同梱の Gson、HTTP は `HttpRequests`）

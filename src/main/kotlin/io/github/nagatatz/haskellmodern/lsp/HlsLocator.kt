@@ -8,8 +8,6 @@ import com.intellij.platform.eel.EelApi
 import com.intellij.platform.eel.EelDescriptor
 import com.intellij.platform.eel.path.EelPath
 import com.intellij.platform.eel.provider.LocalEelDescriptor
-import com.intellij.platform.eel.provider.asEelPath
-import com.intellij.platform.eel.provider.asNioPath
 import com.intellij.platform.eel.provider.EelProviderUtil
 import java.nio.file.Files
 import java.nio.file.Path

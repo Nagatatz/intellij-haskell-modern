@@ -17,7 +17,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.toNioPathOrNull
-import com.intellij.platform.eel.provider.asEelPath
+import io.github.nagatatz.haskellmodern.lsp.asEelPath
 import io.github.nagatatz.haskellmodern.hoogle.HoogleQuery
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import kotlinx.coroutines.CoroutineScope
