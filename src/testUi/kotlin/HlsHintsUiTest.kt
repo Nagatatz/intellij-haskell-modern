@@ -31,7 +31,7 @@ class HlsHintsUiTest {
 
         plus$index x = x + (1 :: Int)
         main :: IO ()
-        main = print (let localValue = plus$index 41 in localValue)
+        main = print (let localValue = plus$index 41${if (index % 2 == 1) " > 0" else ""} in localValue)
     """.trimIndent() + "\n"
 
     private fun await(check: () -> Boolean): Boolean {
@@ -44,12 +44,13 @@ class HlsHintsUiTest {
 
     private fun JEditorUiComponent.matches(index: Int, options: Options): Boolean {
         val offset = source(index).indexOf("localValue") + "localValue".length
+        val expectedType = if (index % 2 == 1) ":: Bool" else ":: Int"
         val hints = getInlayHints(false).filter { it.offset == offset }.map { it.text }
         val labels = getAllTexts { it.text.isNotBlank() }.map { it.text }
         val signatures = labels.filter { "plus$index :: Int -> Int" in it }
         val evaluations = labels.filter { "Evaluate" in it || "Refresh" in it }
         val blocks = editor.getInlayModel().getBlockElementsInRange(0, text.length).filterNotNull()
-        val match = (if (options.hints) hints.size == 1 && ":: Int" in hints.single() else hints.isEmpty()) &&
+        val match = (if (options.hints) hints.size == 1 && expectedType in hints.single() else hints.isEmpty()) &&
             (if (options.lenses) signatures.size == 1 else blocks.isEmpty()) &&
             evaluations.size == (if (options.lenses && options.eval) 1 else 0)
         if (match) println("CHECK $index $options offset=$offset hints=$hints signatures=$signatures eval=$evaluations")
@@ -97,7 +98,7 @@ class HlsHintsUiTest {
                 }
                 ideFrame {
                     codeEditor {
-                        // A different name per phase rules out a stale signature from an earlier pass.
+                        // Change both the top-level name and the local type to catch stale results.
                         if (index > 0) text = source(index)
                         invokeAction("SaveAll")
                         check(await { matches(index, options) }) {

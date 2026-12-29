@@ -26,7 +26,7 @@ internal fun localBindings(source: CharSequence): List<LocalBinding> = buildList
         val token = lexer.tokenType
         if (token != T.WHITE_SPACE && !T.COMMENTS.contains(token)) {
             if (binding != null && token == T.RESERVED_OP && lexer.tokenText == "=") add(binding)
-            binding = if (afterLet && token == T.VARID && lexer.tokenText != "_") {
+            binding = if (afterLet && token == T.VARID) {
                 LocalBinding(lexer.tokenText, lexer.tokenStart)
             } else null
             afterLet = token == T.KEYWORD && lexer.tokenText == "let"

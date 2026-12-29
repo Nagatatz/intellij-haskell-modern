@@ -17,6 +17,7 @@ import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.event.EditorFactoryEvent
 import com.intellij.openapi.editor.event.EditorFactoryListener
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import io.github.nagatatz.haskellmodern.lang.HaskellFileType
 import io.github.nagatatz.haskellmodern.lang.HaskellLanguage
 import io.github.nagatatz.haskellmodern.settings.HaskellSettings
@@ -57,17 +58,17 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
     fun open(editor: Editor) {
         val session = Session(editor)
         editors[editor] = session
-        editor.document.addDocumentListener(session)
+        Disposer.register(this, session)
+        editor.document.addDocumentListener(session, session)
         session.update()
     }
 
     fun close(editor: Editor) {
         val session = editors.remove(editor) ?: return
-        editor.document.removeDocumentListener(session)
-        session.clear()
+        Disposer.dispose(session)
     }
 
-    override fun dispose() = editors.keys.toList().forEach(::close)
+    override fun dispose() = editors.clear()
 
     fun refresh() {
         scope.launch(Dispatchers.EDT) { editors.values.forEach { it.update() } }
@@ -76,13 +77,15 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
     private fun enabled() = HaskellSettings.state.inlayHintsEnabled &&
         InlayHintsSettings.instance().hintsShouldBeShown(HaskellLanguage)
 
-    private inner class Session(val editor: Editor) : DocumentListener {
+    private inner class Session(val editor: Editor) : DocumentListener, Disposable {
         private val shown = mutableListOf<Inlay<*>>()
         private var pending: Job? = null
 
         override fun documentChanged(event: DocumentEvent) = update()
 
-        fun clear() {
+        override fun dispose() = clear()
+
+        private fun clear() {
             pending?.cancel()
             shown.forEach { it.dispose() }
             shown.clear()
