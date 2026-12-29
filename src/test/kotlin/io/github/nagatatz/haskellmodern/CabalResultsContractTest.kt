@@ -83,11 +83,18 @@ class CabalResultsContractTest {
     }
 
     @Test fun onlyAMatchingTrailerCommitsASuite() {
-        val body = "one: OK\nAll 1 tests passed"
-        val partial = suite("middle", body).replace("middle: PASS", "other: PASS")
-        val log = suite("first", body) + partial + suite("last", body)
-        val expected = listOf("first", "last").map { CabalResult(listOf(it), "one", Outcome.PASS) }
-        assertEquals(log, expected, CabalResults.parse(log))
+        val passing = "one: OK\nAll 1 tests passed"
+        val failing = "one: FAIL\n1 out of 1 tests failed"
+        val first = CabalResult(listOf("first"), "one", Outcome.PASS)
+        val last = CabalResult(listOf("last"), "one", Outcome.PASS)
+        for ((outcome, body) in mapOf(Outcome.PASS to passing, Outcome.FAIL to failing)) {
+            val log = suite("first", passing) + suite("middle", body, outcome.name) + suite("last", passing)
+            val middle = CabalResult(listOf("middle"), "one", outcome)
+            assertEquals(log, listOf(first, middle, last), CabalResults.parse(log))
+
+            val mismatch = log.replace("middle: ${outcome.name}", "other: ${outcome.name}")
+            assertEquals(mismatch, listOf(first, last), CabalResults.parse(mismatch))
+        }
     }
 
     @Test fun limitsDiscardOnlyTheOversizedSuite() {

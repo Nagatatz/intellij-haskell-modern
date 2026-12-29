@@ -45,7 +45,7 @@ heavy ./gradlew --max-workers=1 --no-parallel test \
 期待する `CabalResult` の列から、番号付きの失敗詳細を末尾に持つ Hspec と各失敗の直下に位置を持つ tasty のログを別々に作る。
 両方の解析結果について、パス、名前、結果、位置、順序を生成元の列と突き合わせる。
 さらに、Hspec の参照番号と詳細を対で振り直す場合と、末尾のない tasty を Hspec の前に置く場合も同じ列を要求する。
-別名の終了行では途中のスイートが確定しないことも検査する。
+PASS と FAIL それぞれで、終了行の名前が一致するときだけ途中のスイートが確定することも検査する。
 
 `limitsDiscardOnlyTheOversizedSuite` は正常な 2 スイートの間に対象を挟む。
 各上限の直前と上限では 3 スイート、直後では前後の 2 スイートの結果だけが残る。
@@ -63,7 +63,7 @@ heavy ./gradlew --max-workers=1 --no-parallel test \
 
 対象コミットを `git archive HEAD` で空の作業用ディレクトリに展開し、無変更で上の検査を通す。
 下表の置換を 1 件だけ適用し、同じディレクトリで次のコマンドを実行する。
-`class` は M1〜M3 で `CabalArgumentsContractTest`、M4〜M9 で `CabalResultsContractTest`。
+`class` は M1〜M3 で `CabalArgumentsContractTest`、M4〜M10 で `CabalResultsContractTest`。
 `method` は次の表から選ぶ。
 
 | 変異 | method |
@@ -72,7 +72,7 @@ heavy ./gradlew --max-workers=1 --no-parallel test \
 | M2 | `firstDecisiveArgumentControlsTheDefault` |
 | M3 | `componentBoundaryRejectsLineBreaksBeforeTrimming` |
 | M4、M5 | `bothReportersRecoverTheOriginalCasesAndLocations` |
-| M6 | `onlyAMatchingTrailerCommitsASuite` |
+| M6、M10 | `onlyAMatchingTrailerCommitsASuite` |
 | M7〜M9 | `limitsDiscardOnlyTheOversizedSuite` |
 
 ```sh
@@ -94,10 +94,15 @@ heavy ./gradlew --max-workers=1 --no-parallel test --rerun --tests "*${class}.${
 | M7 | `line.length > 8192` を `>=` に変更 | 行長 8192 を捨てる |
 | M8 | `lines.size >= 50000` を `>` に変更 | 本文 50001 行を許す |
 | M9 | `groups.size >= 64` を `>` に変更 | 65 階層を許す |
+| M10 | FAIL 終了条件を `(line.startsWith("Test suite ") && line.endsWith(": FAIL"))` に変更 | 別名の失敗終了行で結果を確定する |
 
-## 初回検証の結果
+## 検証結果
 
-JDK 21 の Linux で新規 6 件と既存 14 件が成功した。上記の単独変異は 9 件検出、0 件生存、0 件判定不能。
+JDK 21 の Linux で新規 6 件と既存 14 件が成功した。上記の単独変異は 10 件検出、0 件生存、0 件判定不能。
 変異の適用前と全件の復元後も新規 6 件が成功した。例えば M1 は seed `33001` の index 6 で
 `--enable-tests -- "--show-details=always"` から始まる入力の既定値が消えた。
 M4 は seed `33002` の index 0 で `Spec0.hs:208:3` と `Spec1.hs:358:3` が入れ替わった。
+
+終了行の照合を PASS だけで検査していた時点では、M10 を適用しても 20 件すべてが成功した。
+FAIL も含めて、同名なら結果が残り別名なら消えることを検査すると、
+`Test suite other: FAIL` で `middle` が残る反例を検出できた。
