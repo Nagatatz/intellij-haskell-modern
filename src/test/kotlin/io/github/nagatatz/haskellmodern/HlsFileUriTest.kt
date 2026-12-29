@@ -1,6 +1,7 @@
 package io.github.nagatatz.haskellmodern
 
 import io.github.nagatatz.haskellmodern.lsp.hlsFileUri
+import io.github.nagatatz.haskellmodern.lsp.mappedTargetOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -9,6 +10,16 @@ import java.net.URI
 import kotlin.random.Random
 
 class HlsFileUriTest {
+    @Test
+    fun missingRootFallsBackWithoutSwallowingCancellation() {
+        assertEquals("/work", mappedTargetOrNull { "/work" })
+        assertNull(mappedTargetOrNull<String> { throw NoSuchElementException("No bound root") })
+        assertNull(mappedTargetOrNull<String> { throw IllegalArgumentException("Invalid path") })
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            mappedTargetOrNull<String> { throw java.util.concurrent.CancellationException() }
+        }
+    }
+
     @Test
     fun absoluteTargetPaths() {
         assertEquals("file:///src/A%20B%23%3F%25.hs", hlsFileUri("/src/A B#?%.hs", false))

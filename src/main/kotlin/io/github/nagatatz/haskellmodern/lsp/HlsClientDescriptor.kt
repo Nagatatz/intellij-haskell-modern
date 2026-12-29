@@ -74,12 +74,10 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
     override fun getFileUri(file: VirtualFile): String {
         if (!isRemote) return super.getFileUri(file)
         val nio = file.toNioPathOrNull() ?: return super.getFileUri(file)
+        val target = mappedTargetOrNull { nio.asEelPath() } ?: return super.getFileUri(file)
+        if (target.descriptor != eelDescriptor) return super.getFileUri(file)
         return try {
-            val target = nio.asEelPath()
-            if (target.descriptor != eelDescriptor) return super.getFileUri(file)
             hlsFileUri(target.toString(), eelDescriptor.osFamily == com.intellij.platform.eel.EelOsFamily.Windows)
-        } catch (_: com.intellij.platform.eel.path.EelPathException) {
-            super.getFileUri(file)
         } catch (_: IllegalArgumentException) {
             super.getFileUri(file)
         }

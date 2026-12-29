@@ -1,5 +1,6 @@
 package io.github.nagatatz.haskellmodern.lsp
 
+import com.intellij.platform.eel.path.EelPathException
 import java.net.URI
 
 /** Encode the target host's absolute path without interpreting it on the IDE host. */
@@ -17,4 +18,15 @@ internal fun hlsFileUri(path: String, windows: Boolean): String {
             else append('%').append(hex[value ushr 4]).append(hex[value and 15])
         }
     }
+}
+
+/** Eel may lack a bound root during host startup. Let the IDE map that file instead. */
+internal inline fun <T> mappedTargetOrNull(resolve: () -> T): T? = try {
+    resolve()
+} catch (_: NoSuchElementException) {
+    null
+} catch (_: EelPathException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
 }
