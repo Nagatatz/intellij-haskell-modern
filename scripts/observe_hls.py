@@ -33,7 +33,8 @@ def record(direction, msg):
         detail = ""
         if method == "initialize":
             opts = params["initializationOptions"]["haskell"]["plugin"]["semanticTokens"]["globalOn"]
-            detail = f"semanticTokens={opts}"
+            client = params["capabilities"]["textDocument"]
+            detail = f"semanticTokens={opts} client: tokens={'semanticTokens' in client} rename={'rename' in client}"
     else:
         if "method" in msg or ident not in requests:
             return
@@ -42,6 +43,9 @@ def record(direction, msg):
         detail = f"ok={result is not None or method == 'shutdown'}"
         if "error" in msg:
             detail = f"error={msg['error'].get('code')}"
+        elif method == "initialize" and result:
+            caps = result["capabilities"]
+            detail += f" server: tokens={bool(caps.get('semanticTokensProvider'))} rename={bool(caps.get('renameProvider'))}"
         elif "semanticTokens" in method and result:
             detail += f" tokens={len(result.get('data', [])) // 5}"
         elif method == "textDocument/hover":

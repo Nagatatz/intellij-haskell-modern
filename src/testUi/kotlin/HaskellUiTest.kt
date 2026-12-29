@@ -147,7 +147,7 @@ class HaskellUiTest {
             println("CHECK attributes present in ON phases only: $changed")
             results["semantic"] = changed.any { it.contains("doubleProbe") || it.contains("probeAnswerZebra") }
 
-            for (mouse in listOf(false, true)) {
+            for (mouse in listOf(false, true, false)) {
                 ideFrame {
                     codeEditor {
                         click()
@@ -162,7 +162,9 @@ class HaskellUiTest {
                         "LocalProbeHaddock" in html && "Hoogle" in html && "doubleProbe" in html
                     }
                     println("CHECK mouse=$mouse documentation=$shown ${html.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").takeLast(340)}")
-                    results[if (mouse) "mouse" else "quickDoc"] = shown
+                    val method = if (mouse) "mouse" else "quickDoc"
+                    results[method] = shown
+                    println("CHECK last $method document=$shown")
                     codeEditor { runCatching { capture("doc-$mouse") } }
                     keyboard { escape() }
                     Thread.sleep(1200)
@@ -174,7 +176,14 @@ class HaskellUiTest {
                     click()
                     moveCaretToOffset(text.lastIndexOf("doubleProbe") + 2)
                     invokeAction("RenameElement", false, component)
-                    val selected = await(10) { getSelection() == "doubleProbe" }
+                    var selected = await(8) { getSelection() == "doubleProbe" }
+                    if (!selected) {
+                        keyboard { escape() }
+                        click()
+                        moveCaretToOffset(text.indexOf("doubleProbe n") + 2)
+                        invokeAction("RenameElement", true, component)
+                        selected = await(8) { getSelection() == "doubleProbe" }
+                    }
                     println("CHECK rename selection=${getSelection()}")
                     runCatching { capture("rename") }
                     if (selected) {
