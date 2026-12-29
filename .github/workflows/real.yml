@@ -1,0 +1,52 @@
+name: Local HLS in the IDE
+on:
+  push:
+    branches: [test/16-local-hls-evidence]
+permissions:
+  contents: read
+jobs:
+  real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install HLS 2.14
+        timeout-minutes: 5
+        run: ghcup install hls --set 2.14.0.0
+      - name: Install matching GHC 9.10.3
+        timeout-minutes: 8
+        run: |
+          ghcup install ghc --set 9.10.3
+          ghc --version
+          haskell-language-server-9.10.3 --version
+          df -h .
+      - name: Record protocol checkpoints from the unmodified HLS
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          cp scripts/observe_hls.py "$RUNNER_TEMP/probe/haskell-language-server-wrapper"
+          chmod +x "$RUNNER_TEMP/probe/haskell-language-server-wrapper"
+          echo "HLS_REAL=$(command -v haskell-language-server-wrapper)" >> "$GITHUB_ENV"
+          echo "EVIDENCE=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          echo "$RUNNER_TEMP/probe" >> "$GITHUB_PATH"
+      - name: Run the UI integration
+        run: xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi
+      - name: Show checkpoints
+        if: always()
+        run: |
+          grep -E 'CHECK |^IDE started|^IDE stopped|^Installed ' build/test-results/testUi/TEST-HaskellUiTest.xml || true
+          cat "$RUNNER_TEMP/evidence/"*.txt || true
+          df -h .
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: integration-${{ github.sha }}
+          path: |
+            build/test-results/testUi/TEST-HaskellUiTest.xml
+            ${{ runner.temp }}/evidence
