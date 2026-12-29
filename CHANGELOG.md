@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Inline types from HLS for simple local `let` bindings when inlay hints are enabled.
+
 ### Fixed
 
 - Enable HLS rename and optional semantic highlighting for files parsed by the Haskell plugin.

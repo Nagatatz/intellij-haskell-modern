@@ -52,7 +52,7 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
                     checkBox("Enable semantic highlighting (HLS semantic tokens)").bindSelected(s::semanticTokensEnabled)
                 }
                 row {
-                    checkBox("Show inlay hints supplied by HLS").bindSelected(s::inlayHintsEnabled)
+                    checkBox("Show inlay hints from HLS, including local let types").bindSelected(s::inlayHintsEnabled)
                 }
                 row {
                     checkBox("Show HLS code lenses, including type signatures").bindSelected(s::codeLensEnabled)

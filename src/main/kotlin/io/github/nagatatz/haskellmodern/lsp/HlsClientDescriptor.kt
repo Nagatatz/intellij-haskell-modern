@@ -5,6 +5,7 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.Project
@@ -16,6 +17,7 @@ import com.intellij.platform.eel.provider.EelProviderUtil
 import com.intellij.platform.eel.provider.LocalEelDescriptor
 import com.intellij.platform.eel.provider.asEelPath
 import com.intellij.platform.eel.provider.asNioPath
+import com.intellij.platform.lsp.api.LspServerListener
 import com.intellij.platform.lsp.api.ProjectWideLspClientDescriptor
 import com.intellij.platform.lsp.api.customization.LspCodeLensCustomizer
 import com.intellij.platform.lsp.api.customization.LspCodeLensDisabled
@@ -40,6 +42,7 @@ import io.github.nagatatz.haskellmodern.settings.ClientOptions
 import io.github.nagatatz.haskellmodern.settings.HaskellSettings
 import io.github.nagatatz.haskellmodern.settings.HaskellSettingsConfigurable
 import org.eclipse.lsp4j.ConfigurationItem
+import org.eclipse.lsp4j.InitializeResult
 
 class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(project, "Haskell Language Server") {
 
@@ -101,6 +104,16 @@ class HlsClientDescriptor(project: Project) : ProjectWideLspClientDescriptor(pro
         "haskell" -> HlsConfig.haskellSection()
         null, "" -> HlsConfig.fullSettings()
         else -> null
+    }
+
+    override val lspServerListener = object : LspServerListener {
+        override fun serverInitialized(params: InitializeResult) {
+            project.serviceIfCreated<HlsTypeHints>()?.refresh()
+        }
+
+        override fun serverStopped(shutdownNormally: Boolean) {
+            project.serviceIfCreated<HlsTypeHints>()?.refresh()
+        }
     }
 
     override val lspCustomization: LspCustomization = HaskellCustomization(HaskellSettings.state.clientOptions())
