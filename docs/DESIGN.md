@@ -90,6 +90,10 @@ Haskell の正確なパースはレイアウト規則・拡張が多く、独自
 - `HlsClientDescriptor`：`ProjectWideLspClientDescriptor` を継承。`--lsp` 起動、ghcup 由来なら
   ログインシェルの PATH に ghcup bin を前置（ghc / cabal を HLS が見つけられるように）。
   Eel リモート時は `getFilePath` / `findLocalFileByPath` でコンテナ内パス ⇄ IDE の VFS パスを変換。
+- IDEA 2026.2.3 の内蔵 LSP は、既定ではプレーンテキストと TextMate にだけ名称変更とセマンティックトークンを許可する。
+  本プラグインは独自の PSI を持つため、`HaskellCustomization` で両機能の対象を `HaskellFile` に指定する。
+  セマンティックトークンを無効にすると、名称変更は引き続き利用でき、着色はレキサが担当する。
+  Cabal ファイルは両機能の対象外とする。
 - 設定（formatter、cabal formatter、hlint、セマンティックトークン、追加 JSON）は
   `workspace/configuration` と `initializationOptions` の両方で `{"haskell": {...}}` として送る。
   変更時は `didChangeConfiguration` を送信、パス・引数・トークン・インレイヒント・コードレンズ設定の変更時のみサーバ再起動。
@@ -192,9 +196,8 @@ Plugin Verifier の警告（互換性問題ではない）を IDE 更新ごと�
 ---
 
 ## 7. 既知のリスク・未検証事項
-- **IDE 実機の UI テスト**は Linux の CI で ZIP 導入、設定画面、Haskell ファイル編集、終了を確認。HLS との通信と別ホストの検証は残る
+- **IDE 実機の UI テスト**は通常の Linux CI で ZIP 導入、設定画面、Haskell ファイル編集、終了を確認。
+  実 HLS、Quick Documentation、セマンティックトークンの切替、Hoogle CLI、Cabal REPL の検査結果と条件は
+  [#16](https://github.com/Nagatatz/intellij-haskell-modern/issues/16) に経路別に記録する。
 - **Dev Container / WSL での Eel パス変換**は実機未検証
-- **hover の上書き**：内蔵 `LspDocumentationTargetProvider` より先に本プラグインのプロバイダが選ばれる想定（`order="first"`）だが、実 IDE での優先順位は未確認
-- **Hoogle CLI モード**は hoogle 実行環境でのテスト未実施
-- セマンティックトークン ON/OFF 切替時の再起動挙動
 - Experimental API（Eel、ToolWindowFactory の一部）使用。Verifier 結果は Compatible だが将来変更の可能性あり
