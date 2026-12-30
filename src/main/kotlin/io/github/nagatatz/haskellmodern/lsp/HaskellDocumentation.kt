@@ -9,6 +9,7 @@ import com.intellij.platform.backend.documentation.DocumentationResult
 import com.intellij.platform.backend.documentation.DocumentationTarget
 import com.intellij.platform.backend.documentation.DocumentationTargetProvider
 import com.intellij.platform.backend.presentation.TargetPresentation
+import com.intellij.platform.lsp.api.LspClient
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiFile
 import io.github.nagatatz.haskellmodern.HaskellIcons
@@ -18,6 +19,7 @@ import io.github.nagatatz.haskellmodern.hoogle.HoogleResult
 import io.github.nagatatz.haskellmodern.hoogle.HtmlText
 import io.github.nagatatz.haskellmodern.lang.HaskellFile
 import io.github.nagatatz.haskellmodern.settings.HaskellSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,7 +68,7 @@ object HaskellDocumentationBuilder {
     private val LOG = logger<HaskellDocumentationBuilder>()
 
     suspend fun build(project: Project, file: VirtualFile, line: Int, character: Int, name: String): String? {
-        val hoverMarkdown = requestHover(project, file, line, character)
+        val hoverMarkdown = HlsIntegrationProvider.runningClient(project)?.let { requestHover(it, file, line, character) }
         val info = hoverMarkdown?.let { HoverInfo.parse(it) }
         val settings = HaskellSettings.state
 
@@ -79,14 +81,15 @@ object HaskellDocumentationBuilder {
         return render(info, hoogle, name)
     }
 
-    private suspend fun requestHover(project: Project, file: VirtualFile, line: Int, character: Int): String? {
-        val client = HlsIntegrationProvider.runningClient(project) ?: return null
+    internal suspend fun requestHover(client: LspClient, file: VirtualFile, line: Int, character: Int): String? {
         val hover: Hover? = try {
             withTimeoutOrNull(5_000) {
                 client.sendRequest { server ->
                     server.textDocumentService.hover(HoverParams(client.getDocumentIdentifier(file), Position(line, character)))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LOG.debug("HLS hover failed", e)
             null

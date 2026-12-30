@@ -95,7 +95,7 @@ internal data class ClientOptions(
 
 /** 設定変更通知。LSP 側はこれを購読して HLS を再起動 / didChangeConfiguration を送る。 */
 fun interface HaskellSettingsListener {
-    /** @param restartRequired HLS 実行ファイルや引数が変わり、プロセスの再起動が必要な場合 true */
+    /** @param restartRequired 起動設定やクライアントの能力、表示中の評価レンズの更新に再起動が必要な場合 true */
     fun settingsChanged(restartRequired: Boolean)
 
     companion object {

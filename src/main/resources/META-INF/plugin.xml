@@ -30,6 +30,7 @@
                   fieldName="INSTANCE" extensions="hs;hs-boot;hsig;hsc"/>
         <lang.parserDefinition language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellParserDefinition"/>
         <lang.syntaxHighlighterFactory language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellSyntaxHighlighterFactory"/>
+        <editorFactoryListener implementation="io.github.nagatatz.haskellmodern.lsp.HaskellHintEditors"/>
         <lang.commenter language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellCommenter"/>
         <lang.braceMatcher language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellBraceMatcher"/>
         <lang.quoteHandler language="Haskell" implementationClass="io.github.nagatatz.haskellmodern.lang.HaskellQuoteHandler"/>

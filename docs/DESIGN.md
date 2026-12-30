@@ -94,9 +94,19 @@ Haskell の正確なパースはレイアウト規則・拡張が多く、独自
   本プラグインは独自の PSI を持つため、`HaskellCustomization` で両機能の対象を `HaskellFile` に指定する。
   セマンティックトークンを無効にすると、名称変更は引き続き利用でき、着色はレキサが担当する。
   Cabal ファイルは両機能の対象外とする。
+- HLS 2.14 のトップレベルの型シグネチャと eval は内蔵コードレンズに任せ、import などのヒントも内蔵 LSP が表示する。
+  `HlsTypeHints` は Haskell の通常エディタで単純な `let 名前 = 式` に限って行内の型を補う。
+  編集が500ミリ秒止まったら、既存のレキサで候補を最大32件選び、Quick Documentation と同じ HLS hover を順に問い合わせる。
+  Hoogle への問い合わせや式の実行は行わない。名前の一致する1行の型だけを表示し、クライアントの交代・エディタ終了で古い結果を破棄する。
+  開いた Haskell モジュールが編集されると、同じプロジェクトのヒントと処理中の要求を無効化する。
+  表示中のエディタだけを再取得の対象にし、隠れたタブは再表示時に型を取得する。
+  HLS は再解析が終わるまで前回の解析結果で hover に答える。そのため間隔を広げながら約1分間（計7回）問い合わせ、型が変わっていれば表示を置き換える。
+  再解析が1分を超えた場合は、次の編集かタブの再表示まで古い型が残ることがある。
 - 設定（formatter、cabal formatter、hlint、セマンティックトークン、追加 JSON）は
   `workspace/configuration` と `initializationOptions` の両方で `{"haskell": {...}}` として送る。
-  変更時は `didChangeConfiguration` を送信、パス・引数・トークン・インレイヒント・コードレンズ設定の変更時のみサーバ再起動。
+  パス・引数・トークン・インレイヒント・コードレンズ設定が変わったときはサーバを再起動する。
+  コードレンズが有効な間は、追加 JSON を反映した `plugin.eval` の変更でも再起動し、未編集のファイルに残る評価リンクを更新する。
+  その他の変更は `didChangeConfiguration` で通知する。
 - ステータスバーの LSP ウィジェットから設定画面を開ける。Tools メニューに **Restart Haskell Language Server**。
 
 ### 3.4 ドキュメント（Quick Documentation）
@@ -150,7 +160,7 @@ Plugin Verifier の警告（互換性問題ではない）を IDE 更新ごと�
 | Formatter | ormolu | ormolu / fourmolu / stylish-haskell / none |
 | Cabal formatter | cabal-gild | cabal-gild / cabal-fmt / none |
 | hlint | ON | HLS hlint プラグインの診断・code action |
-| インレイヒント | ON | HLS から受け取ったヒントを表示 |
+| インレイヒント | ON | HLS のヒントと局所 let 束縛の型を行内表示 |
 | コードレンズ | ON | 型シグネチャや eval など、HLS が提供するレンズを表示 |
 | eval | ON | HLS の eval プラグインを有効化。信頼できる式だけを手動実行 |
 | セマンティックトークン | ON | HLS 側の色付けを使う（重い場合は OFF） |

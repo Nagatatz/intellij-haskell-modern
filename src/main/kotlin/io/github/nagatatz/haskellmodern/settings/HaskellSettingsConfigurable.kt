@@ -15,6 +15,7 @@ import com.intellij.ui.dsl.builder.columns
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.rows
 import com.intellij.ui.dsl.builder.toNullableProperty
+import io.github.nagatatz.haskellmodern.lsp.HlsConfig
 
 class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "haskell.modern.settings") {
 
@@ -52,7 +53,7 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
                     checkBox("Enable semantic highlighting (HLS semantic tokens)").bindSelected(s::semanticTokensEnabled)
                 }
                 row {
-                    checkBox("Show inlay hints supplied by HLS").bindSelected(s::inlayHintsEnabled)
+                    checkBox("Show inlay hints from HLS, including local let types").bindSelected(s::inlayHintsEnabled)
                 }
                 row {
                     checkBox("Show HLS code lenses, including type signatures").bindSelected(s::codeLensEnabled)
@@ -108,12 +109,12 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
     }
 
     override fun apply() {
-        val client = settings.clientOptions()
+        val previous = settings.restartKey()
         val before = snapshot(settings)
         super.apply()
         val after = snapshot(settings)
         if (before != after) {
-            val restart = client != settings.clientOptions()
+            val restart = previous != settings.restartKey()
             ApplicationManager.getApplication().messageBus
                 .syncPublisher(HaskellSettingsListener.TOPIC)
                 .settingsChanged(restart)
@@ -125,3 +126,8 @@ class HaskellSettingsConfigurable : BoundSearchableConfigurable("Haskell", "hask
         s.extraHlsConfigJson, s.hoogleMode, s.hoogleUrl, s.hoogleCliPath, s.hoogleResultCount, s.hoogleQuickDocFallback,
     )
 }
+
+// IDEA caches code lenses until the next edit. Refresh them when the effective eval settings change.
+internal fun HaskellSettings.State.restartKey() = clientOptions() to if (codeLensEnabled) {
+    HlsConfig.haskellSection(this)["plugin"]?.takeIf { it.isJsonObject }?.asJsonObject?.get("eval")
+} else null

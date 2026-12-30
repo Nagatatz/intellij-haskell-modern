@@ -62,6 +62,12 @@ ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの�
 
 同じ CI の `ui` ジョブは Linux の Xvfb 上で Starter からビルドした ZIP を IDEA にインストールし、Driver で Haskell 設定画面を開き、サンプルの `Main.hs` を編集して読み戻し、IDE を停止します。`ui-<commit SHA>` の `build/test-results/testUi/TEST-HaskellUiTest.xml` に各段階の記録があります。Linux で再現するには `xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi` を使います。この検査は HLS との通信や WSL・Dev Container 接続を対象に含みません。
 
+実 HLS を使った型ヒントと eval の試験は明示的に有効にします。Linux で Xvfb、GHC 9.10.3 と、それに対応する HLS 2.14.0.0 の wrapper を PATH に用意してください。テスト専用の中継スクリプトで新しいサーバの応答を待ち、表示が安定したことを確かめます。新しい一時プロジェクトで設定を個別に切り替え、信頼済みの固定例 `40 + 2` を評価して保存します。さらに、参照先を編集して利用側の行内型が更新されることを確認します。
+
+```bash
+python3 -B scripts/check_hls_hints.py
+```
+
 ### メンテナー向けの配布手順
 
 版と CHANGELOG、`docs/releases/v<版>.md` を更新し、main の Verify plugin が成功してから、クリーンな同一コミット上で GitHub CLI、JDK 21、Python 3、sha256sum を使います。
@@ -75,7 +81,15 @@ Settings → Languages & Frameworks → Haskell
 開発版では Haskell ファイルで HLS の名称変更とセマンティックトークンを利用できます。この修正は配布済みの 0.2.0 プレビューには含まれていません。
 **Enable semantic highlighting** を切り替えると HLS が再起動します。オフでもレキサによる色分けと名称変更は利用できます。再びオンにしたとき、開いているファイルでは次の編集まで HLS の色分けが反映されないことがあります。
 
-インレイヒントとコードレンズは個別に切り替えられます。切り替え時は HLS を再起動します。型シグネチャと `-- >>>` の評価には対応する HLS とコードレンズの有効化が必要です。eval は設定で無効にでき、追加 JSON の値があればそちらを優先します。信頼できるコードだけを評価してください。構造ビューと Navigate → Symbol は内蔵 LSP の応答を利用します。
+### 型ヒントと eval
+
+開発版では `let localValue = 42 :: Int in localValue` の最初の `localValue` の直後に、HLS が推論した `:: Int` を表示します。ヒントはソースに書き込まれません。
+
+- **Show inlay hints** で行内表示を切り替えます。IDE のインレイヒントも有効にしてください。対象はファイルの先頭から最大32個の単純な `let 名前 = 式` です。明示的な型宣言、引数付き関数、パターン束縛は対象外です。HLS から名前に一致する1行の型が得られない場合は表示を省きます。
+- **Show HLS code lenses** でトップレベルの型シグネチャや評価リンクを切り替えます。行内ヒントとコードレンズの設定を変更すると HLS が再起動します。
+- **Enable the HLS eval plugin** とコードレンズを有効にし、`-- >>> 40 + 2` の上の **Evaluate** をクリックすると次の行に `-- 42` が入ります。信頼できるコードだけを評価してください。追加の HLS 設定 JSON で eval を指定した場合はその値が優先されます。コードレンズが有効なときに、この優先順位を反映した eval 設定が変わると、HLS を再起動して開いているファイルの評価リンクを更新します。
+
+構造ビューと Navigate → Symbol は内蔵 LSP の応答を利用します。
 
 設計は [docs/DESIGN.md](docs/DESIGN.md) を参照。
 
