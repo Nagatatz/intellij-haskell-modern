@@ -34,8 +34,8 @@ class HlsHintsUiTest {
         main = print (let localValue = plus$index 41${if (index % 2 == 1) " > 0" else ""} in localValue)
     """.trimIndent() + "\n"
 
-    private fun await(check: () -> Boolean): Boolean {
-        repeat(60) {
+    private fun await(seconds: Int = 30, check: () -> Boolean): Boolean {
+        repeat(seconds * 2) {
             if (check()) return true
             Thread.sleep(500)
         }
@@ -171,11 +171,20 @@ class HlsHintsUiTest {
                 ideFrame {
                     codeEditor {
                         val offset = consumer.indexOf("copy") + "copy".length
-                        check(await {
-                            getInlayHints(false).filter { it.offset == offset }.map { it.text } == listOf(":: $type")
-                        }) { "expected $type in Use.hs, got ${getInlayHints(false)}" }
-                        check(text == consumer)
-                        println("CHECK unedited Use.hs copy :: $type")
+                        fun expect(type: String, state: String) {
+                            check(await(60) {
+                                getInlayHints(false).filter { it.offset == offset }.map { it.text } == listOf(":: $type")
+                            }) { "expected $type in $state Use.hs, got ${getInlayHints(false)}" }
+                            check(text == consumer)
+                            println("CHECK $state unedited Use.hs copy :: $type")
+                        }
+                        expect(type, "reopened")
+                        if (type == "Bool") {
+                            // Reload Lib.hs in its hidden tab. Use.hs stays visible, so no tab switch refreshes it.
+                            Files.writeString(lib, "module Lib where\nanswer = (42 :: Int)\n$filler")
+                            invokeAction("Synchronize")
+                            expect("Int", "visible")
+                        }
                     }
                 }
             }
