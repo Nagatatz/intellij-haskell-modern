@@ -43,6 +43,10 @@ internal class HaskellHintEditors : EditorFactoryListener {
     }
 }
 
+// HLS answers hover from its last finished analysis while a newer one is still running.
+// Keep asking for about a minute after an edit so that a stale type is replaced.
+private val HOVER_DELAYS_MS = listOf(500L, 1_000L, 2_000L, 4_000L, 8_000L, 16_000L, 30_000L)
+
 @Service(Service.Level.PROJECT)
 internal class HlsTypeHints(private val project: Project, private val scope: CoroutineScope) : Disposable {
     private val editors = mutableMapOf<Editor, Session>()
@@ -86,7 +90,7 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
         InlayHintsSettings.instance().hintsShouldBeShown(HaskellLanguage)
 
     private inner class Session(val editor: Editor) : DocumentListener, HierarchyListener, Disposable {
-        private val shown = mutableListOf<Inlay<*>>()
+        private val shown = mutableMapOf<LocalBinding, Pair<String, Inlay<*>>>()
         private var pending: Job? = null
 
         override fun documentChanged(event: DocumentEvent) = updateAll()
@@ -102,7 +106,7 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
 
         private fun clear() {
             pending?.cancel()
-            shown.forEach { it.dispose() }
+            shown.values.forEach { (_, inlay) -> inlay.dispose() }
             shown.clear()
         }
 
@@ -111,27 +115,38 @@ internal class HlsTypeHints(private val project: Project, private val scope: Cor
             // Hidden tabs fetch fresh types when they become visible again.
             if (!editor.contentComponent.isShowing || !enabled()) return
             pending = scope.launch(Dispatchers.EDT) {
-                delay(500)
+                delay(HOVER_DELAYS_MS.first())
                 val file = editor.virtualFile ?: return@launch
                 val client = HlsIntegrationProvider.runningClient(project) ?: return@launch
                 val document = editor.document
                 val stamp = document.modificationStamp
                 val source = document.immutableCharSequence
                 val bindings = withContext(Dispatchers.Default) { localBindings(source) }
-                for (binding in bindings) {
-                    if (editor.isDisposed || document.modificationStamp != stamp) return@launch
-                    val line = document.getLineNumber(binding.offset)
-                    val column = binding.offset - document.getLineStartOffset(line)
-                    val hint = withContext(Dispatchers.Default) {
-                        HaskellDocumentationBuilder.requestHover(client, file, line, column)?.let(binding::hint)
-                    } ?: continue
-                    if (editor.isDisposed || document.modificationStamp != stamp || !enabled() ||
-                        client !== HlsIntegrationProvider.runningClient(project)) return@launch
-                    val factory = PresentationFactory(editor)
-                    val renderer = PresentationRenderer(factory.roundWithBackgroundAndSmallInset(factory.smallText(hint)))
-                    editor.inlayModel.addInlineElement(binding.end, true, renderer)?.let(shown::add)
+                if (bindings.isEmpty()) return@launch
+                for (round in HOVER_DELAYS_MS.indices) {
+                    if (round > 0) delay(HOVER_DELAYS_MS[round])
+                    for (binding in bindings) {
+                        if (editor.isDisposed || document.modificationStamp != stamp) return@launch
+                        val line = document.getLineNumber(binding.offset)
+                        val column = binding.offset - document.getLineStartOffset(line)
+                        val hint = withContext(Dispatchers.Default) {
+                            HaskellDocumentationBuilder.requestHover(client, file, line, column)?.let(binding::hint)
+                        }
+                        if (editor.isDisposed || document.modificationStamp != stamp || !enabled() ||
+                            client !== HlsIntegrationProvider.runningClient(project)) return@launch
+                        show(binding, hint)
+                    }
                 }
             }
+        }
+
+        private fun show(binding: LocalBinding, hint: String?) {
+            if (shown[binding]?.first == hint) return
+            shown.remove(binding)?.second?.dispose()
+            if (hint == null) return
+            val factory = PresentationFactory(editor)
+            val renderer = PresentationRenderer(factory.roundWithBackgroundAndSmallInset(factory.smallText(hint)))
+            editor.inlayModel.addInlineElement(binding.end, true, renderer)?.let { shown[binding] = hint to it }
         }
     }
 }

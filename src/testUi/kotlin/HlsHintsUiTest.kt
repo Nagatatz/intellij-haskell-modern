@@ -83,7 +83,9 @@ class HlsHintsUiTest {
         val file = project.resolve("Main.hs")
         Files.writeString(file, source(0))
         val lib = project.resolve("Lib.hs")
-        Files.writeString(lib, "module Lib where\nanswer = (42 :: Int)\n")
+        // A slow module: right after an edit HLS still answers hover from its previous analysis.
+        val filler = (1..1200).joinToString("") { "data D$it = A$it Int | B$it String deriving (Show, Read, Eq, Ord)\n" }
+        Files.writeString(lib, "module Lib where\nanswer = (42 :: Int)\n$filler")
         val consumer = "module Use where\nimport Lib (answer)\nvalue = let copy = answer in copy\n"
         Files.writeString(project.resolve("Use.hs"), consumer)
         Files.writeString(project.resolve("hie.yaml"), "cradle:\n  direct:\n    arguments: [-i.]\n")
@@ -156,11 +158,13 @@ class HlsHintsUiTest {
                 ideFrame {
                     codeEditor {
                         if (type == "Bool") {
-                            text = "module Lib where\nanswer = True\n"
+                            text = "module Lib where\nanswer = True\n$filler"
                             invokeAction("SaveAll")
-                            check(await { Files.readString(lib) == text })
+                            check(await { "answer = True" in Files.readString(lib) })
+                        } else {
+                            // Do not wait like this after the edit: it would hide a stale first reply.
+                            check(await { getAllTexts { it.text == "answer :: $type" }.isNotEmpty() })
                         }
-                        check(await { getAllTexts { it.text == "answer :: $type" }.isNotEmpty() })
                     }
                 }
                 openFile("Use.hs")
