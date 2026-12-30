@@ -15,6 +15,7 @@ from urllib.parse import unquote, urlsplit
 PROJECT = "経路 # %20"
 WRAPPER = "haskell-language-server-wrapper"
 MAIN = "module Main where\nimport Lib\nmain :: IO ()\nmain = print routeMissing\n"
+FIXED = MAIN.replace("routeMissing", "routeAnswer")
 LIB = "module Lib where\nrouteAnswer :: Int\nrouteAnswer = 42\n"
 STEPS = ("cwd", "root", "ready", "open", "diagnostic", "change", "clear", "definition", "lib")
 
@@ -32,15 +33,42 @@ def prepare(directory):
 
 
 def matches(uri, path):
-    """Compare exactly one decoding with the target's path, never a basename or a host path."""
+    """Decode each segment exactly once. An encoded slash is not a path separator."""
     if not isinstance(uri, str) or re.search(r"[?#\x00-\x20]|%(?![0-9a-fA-F]{2})", uri):
         return False
     try:
         parts = urlsplit(uri)
-        return (parts.scheme == "file" and not parts.netloc
-                and unquote(parts.path, errors="strict") == str(path))
+        segments = [unquote(part, errors="strict") for part in parts.path.split("/")]
+        return parts.scheme == "file" and not parts.netloc and segments == str(path).split("/")
     except ValueError:
         return False
+
+
+def offset(text, position):
+    # The fixture and every edit are ASCII with LF. LSP character units agree for this subset.
+    lines = text.split("\n")
+    line = position["line"]
+    column = position["character"]
+    if not (0 <= line < len(lines) and 0 <= column <= len(lines[line])):
+        raise ValueError("Position outside fixture")
+    return sum(len(row) + 1 for row in lines[:line]) + column
+
+
+def apply_changes(text, changes):
+    for change in changes:
+        replacement = change["text"]
+        if not replacement.isascii() or "\r" in replacement:
+            raise ValueError("Expected ASCII fixture with LF")
+        if "range" not in change:
+            text = replacement
+            continue
+        span = change["range"]
+        first = offset(text, span["start"])
+        last = offset(text, span["end"])
+        if first > last:
+            raise ValueError("Reversed range")
+        text = text[:first] + replacement + text[last:]
+    return text
 
 
 class Probe:
@@ -51,45 +79,66 @@ class Probe:
         self.events = events
         self.index = 0
         self.pending = None
+        self.version = None
+        self.text = MAIN
+        self.invalid = False
 
-    def mark(self, step):
+    def mark(self, step, request_id=None):
         if self.index < len(STEPS) and step == STEPS[self.index]:
-            print(step, file=self.events, flush=True)
+            self.pending = request_id
             self.index += 1
+            print(step, file=self.events, flush=True)
 
     def record(self, client, message):
+        if self.invalid or self.index == len(STEPS):
+            return
+        stage = STEPS[self.index]
         method = message.get("method")
         params = message.get("params") or {}
         ident = message.get("id")
-        if client:
-            doc = params.get("textDocument", {})
-            if method == "initialize" and ident is not None:
-                roots = [item.get("uri") for item in params.get("workspaceFolders") or []]
-                if params.get("rootUri") is not None:
-                    roots.append(params["rootUri"])
-                if roots and all(matches(root, self.project) or matches(root, f"{self.project}/") for root in roots):
-                    self.pending = ident
-                    self.mark("root")
-            elif matches(doc.get("uri"), self.project / "Main.hs"):
-                if method == "textDocument/didOpen" and doc.get("text") == MAIN:
-                    self.mark("open")
-                elif method == "textDocument/didChange" and params.get("contentChanges"):
+        if client and method == "initialize" and ident is not None:
+            roots = [item.get("uri") for item in params.get("workspaceFolders") or []]
+            if params.get("rootUri") is not None:
+                roots.append(params["rootUri"])
+            if roots and all(matches(root, self.project) or matches(root, f"{self.project}/") for root in roots):
+                self.mark("root", ident)
+        elif client and method in ("textDocument/didOpen", "textDocument/didChange", "textDocument/definition"):
+            doc = params["textDocument"]
+            if not matches(doc.get("uri"), self.project / "Main.hs"):
+                return
+            if method == "textDocument/didOpen" and stage == "open" and doc.get("text") == MAIN:
+                self.version = doc["version"]
+                self.mark("open")
+            elif method == "textDocument/didChange":
+                # Only one correction is part of the protocol. A further edit would make
+                # the clear or navigation ambiguous, especially for unversioned diagnostics.
+                if stage != "change" or doc["version"] <= self.version:
+                    self.invalid = True
+                    return
+                self.version = doc["version"]
+                self.text = apply_changes(self.text, params["contentChanges"])
+                if self.text == FIXED:
                     self.mark("change")
-                elif method == "textDocument/definition" and ident is not None:
-                    self.pending = ident
-                    self.mark("definition")
-        elif method == "textDocument/publishDiagnostics" and matches(params.get("uri"), self.project / "Main.hs"):
+            elif method == "textDocument/definition" and stage == "definition" and ident is not None:
+                start = FIXED.index("routeAnswer")
+                if start <= offset(FIXED, params["position"]) < start + len("routeAnswer"):
+                    self.mark("definition", ident)
+        elif not client and method == "textDocument/publishDiagnostics":
+            if not matches(params.get("uri"), self.project / "Main.hs"):
+                return
+            if params.get("version") not in (None, self.version):
+                return
             diagnostics = params.get("diagnostics")
             if diagnostics == []:
                 self.mark("clear")
             elif any(d.get("severity") == 1 and "routeMissing" in d.get("message", "") for d in diagnostics or []):
                 self.mark("diagnostic")
-        elif method is None and ident is not None and ident == self.pending:
+        elif not client and method is None and ident is not None and ident == self.pending:
             self.pending = None
             result = message.get("result")
-            if isinstance(result, dict) and "capabilities" in result:
+            if stage == "ready" and isinstance(result, dict) and "capabilities" in result:
                 self.mark("ready")
-            elif result:
+            elif stage == "lib" and result:
                 for location in result if isinstance(result, list) else [result]:
                     uri = location.get("targetUri", location.get("uri"))
                     if matches(uri, self.project / "Lib.hs"):
@@ -144,7 +193,7 @@ def check(directory):
         if observed[index:index + 1] != [step]:
             sys.exit(f"Missing HLS checkpoint: {step}")
     project = directory / PROJECT
-    if ((project / "Main.hs").read_text(encoding="utf-8") != MAIN.replace("routeMissing", "routeAnswer")
+    if ((project / "Main.hs").read_text(encoding="utf-8") != FIXED
             or (project / "Lib.hs").read_text(encoding="utf-8") != LIB):
         sys.exit("Unexpected saved project contents.")
     print("HLS protocol and saved files OK:", *STEPS)

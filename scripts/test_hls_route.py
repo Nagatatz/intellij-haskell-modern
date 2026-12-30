@@ -1,3 +1,4 @@
+import contextlib
 import io
 import itertools
 import os
@@ -20,13 +21,13 @@ def exchange():
     return [
         (True, dict(method="initialize", id=0, params=dict(rootUri=URI, workspaceFolders=[{"uri": URI}]))),
         (False, dict(id=0, result={"capabilities": {}})),
-        (True, dict(method="textDocument/didOpen", params=dict(textDocument=dict(doc, text=MAIN)))),
+        (True, dict(method="textDocument/didOpen", params=dict(textDocument=dict(doc, text=MAIN, version=1)))),
         (False, dict(method="textDocument/publishDiagnostics", params=dict(
             doc, diagnostics=[dict(severity=1, message="Variable not in scope: routeMissing")]))),
         (True, dict(method="textDocument/didChange", params=dict(
-            textDocument=doc, contentChanges=[{"text": MAIN.replace("routeMissing", "routeAnswer")}]))),
+            textDocument=dict(doc, version=2), contentChanges=[{"text": MAIN.replace("routeMissing", "routeAnswer")}]))),
         (False, dict(method="textDocument/publishDiagnostics", params=dict(doc, diagnostics=[]))),
-        (True, dict(method="textDocument/definition", id=3, params=dict(textDocument=doc))),
+        (True, dict(method="textDocument/definition", id=3, params=dict(textDocument=doc, position=dict(line=3, character=15)))),
         (False, dict(id=3, result=[{"uri": LIB_URI}])),
     ]
 
@@ -67,11 +68,12 @@ class HlsRouteTest(unittest.TestCase):
             (1, dict(id=1)),
             (1, dict(result=None)),
             (2, dict(params=dict(textDocument=dict(uri=MAIN_URI, text="unrelated")))),
-            (2, dict(params=dict(textDocument=dict(uri=MAIN_URI.replace("%2520", "%20"), text=MAIN)))),
+            (2, dict(params=dict(textDocument=dict(uri=URI + "%2FMain.hs", text=MAIN, version=1)))),
+            (2, dict(params=dict(textDocument=dict(uri=MAIN_URI.replace("%2520", "%20"), text=MAIN, version=1)))),
             (3, dict(params=dict(uri=MAIN_URI, diagnostics=[dict(severity=2, message="routeMissing")]))),
-            (4, dict(params=dict(textDocument={"uri": MAIN_URI}, contentChanges=[]))),
+            (4, dict(params=dict(textDocument=dict(uri=MAIN_URI, version=2), contentChanges=[]))),
             (5, dict(params=dict(uri=LIB_URI, diagnostics=[]))),
-            (6, dict(params=dict(textDocument={"uri": "file:///other/Main.hs"}))),
+            (6, dict(params=dict(textDocument={"uri": "file:///other/Main.hs"}, position=dict(line=3, character=15)))),
             (7, dict(id=4)),
             (7, dict(result=[])),
             (7, dict(result=[{"uri": "file:///other/Lib.hs"}])),
@@ -79,6 +81,63 @@ class HlsRouteTest(unittest.TestCase):
             frames = exchange()
             frames[index][1].update(replacement)
             self.assertNotEqual(STEPS, observe(frames), (index, replacement))
+
+    def test_edit_reaches_hls_before_matching_diagnostics(self):
+        for changes in [[{"text": MAIN}], [{"text": "routeAnswer"}],
+                        [dict(range=dict(start=dict(line=3, character=12), end=dict(line=3, character=25)),
+                              text="routeAnswer")]]:
+            frames = exchange()
+            frames[4][1]["params"]["contentChanges"] = changes
+            self.assertEqual(STEPS[:5], observe(frames))
+        for index, stale in [(3, 0), (5, 1)]:
+            frames = exchange()
+            frames[index][1]["params"]["version"] = stale
+            self.assertNotEqual(STEPS, observe(frames))
+
+        frames = exchange()
+        frames[3][1]["params"]["version"] = 1
+        frames[5][1]["params"]["version"] = 2
+        self.assertEqual(STEPS, observe(frames))
+        frames[4][1]["params"]["textDocument"]["version"] = 1
+        self.assertNotEqual(STEPS, observe(frames))
+        frames = exchange()
+        frames.insert(5, (True, dict(method="textDocument/didChange", params=dict(
+            textDocument=dict(uri=MAIN_URI, version=3), contentChanges=[{"text": MAIN}]))))
+        self.assertNotEqual(STEPS, observe(frames))
+
+        # The second edit uses the intermediate document's coordinates.
+        frames = exchange()
+        frames[4][1]["params"]["contentChanges"] = [
+            dict(range=dict(start=dict(line=3, character=18), end=dict(line=3, character=25)), text=""),
+            dict(range=dict(start=dict(line=3, character=18), end=dict(line=3, character=18)), text="Answer"),
+        ]
+        self.assertEqual(STEPS, observe(frames))
+        frames[4][1]["params"]["contentChanges"] = [
+            dict(range=dict(start=dict(line=2, character=0), end=dict(line=4, character=0)),
+                 text="main :: IO ()\nmain = print routeAnswer\n")
+        ]
+        self.assertEqual(STEPS, observe(frames))
+        frames[4:5] = [
+            (True, dict(method="textDocument/didChange", params=dict(
+                textDocument=dict(uri=MAIN_URI, version=v), contentChanges=[{"text": MAIN.replace("Missing", suffix)}])))
+            for v, suffix in [(2, "A"), (3, "Answer")]
+        ]
+        self.assertEqual(STEPS, observe(frames))
+
+    def test_other_request_cannot_supply_the_response(self):
+        for request, response in [(0, 1), (6, 7)]:
+            frames = exchange()
+            frames[response][1]["id"] = 4
+            frames.insert(response, (True, dict(frames[request][1], id=4)))
+            self.assertNotEqual(STEPS, observe(frames))
+            frames[response + 1][1]["id"] = frames[request][1]["id"]
+            self.assertEqual(STEPS, observe(frames))
+        frames = exchange()
+        frames[6][1]["params"]["position"] = dict(line=1, character=8)  # import Lib
+        self.assertNotEqual(STEPS, observe(frames))
+        frames.insert(6, exchange()[6])
+        frames[7][1]["id"] = frames[8][1]["id"] = 4
+        self.assertNotEqual(STEPS, observe(frames))
 
     def test_target_paths(self):
         seed = 3716
@@ -90,7 +149,8 @@ class HlsRouteTest(unittest.TestCase):
             self.assertTrue(matches(uri, path), (seed, path))
             for wrong in [uri.replace("file://", "file://host"), uri.replace("file:", "https:"),
                           uri.replace("%25", "%2525"), uri + "?", uri + "#", uri.replace("%23", "#"),
-                          uri.replace("%20", " "), uri.replace("/work/", "/mount/work/")]:
+                          uri.replace("%20", " "), uri.replace("/work/", "/mount/work/"),
+                          uri.replace("/Main.hs", "%2FMain.hs"), uri.replace("/Main.hs", "%2fMain.hs")]:
                 self.assertFalse(matches(wrong, path), (seed, path, wrong))
 
     @unittest.skipUnless(os.name == "posix", "The wrapper runs on a POSIX target")
@@ -130,7 +190,8 @@ class HlsRouteTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "saved"):
                 check(directory)
             (project / "Main.hs").write_text(MAIN.replace("routeMissing", "routeAnswer"))
-            check(directory)
+            with contextlib.redirect_stdout(io.StringIO()):
+                check(directory)
             events.write_text("\n".join(STEPS[:-1]))
             with self.assertRaisesRegex(SystemExit, "lib"):
                 check(directory)
