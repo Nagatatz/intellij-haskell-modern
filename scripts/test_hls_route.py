@@ -7,11 +7,12 @@ import random
 import subprocess
 import tempfile
 import unittest
+from urllib.parse import quote
 
 from check_hls_route import MAIN, PROJECT, STEPS, WRAPPER, Probe, check, matches, prepare
 
 ROOT = PurePosixPath("/work") / PROJECT
-URI = ROOT.as_uri()
+URI = "file://" + quote(str(ROOT))
 MAIN_URI = URI + "/Main.hs"
 LIB_URI = URI + "/Lib.hs"
 
@@ -98,12 +99,20 @@ class HlsRouteTest(unittest.TestCase):
         frames[3][1]["params"]["version"] = 1
         frames[5][1]["params"]["version"] = 2
         self.assertEqual(STEPS, observe(frames))
+        # Omit the diagnostic version so its own guard cannot hide a stale edit.
+        del frames[5][1]["params"]["version"]
         frames[4][1]["params"]["textDocument"]["version"] = 1
         self.assertNotEqual(STEPS, observe(frames))
         frames = exchange()
         frames.insert(5, (True, dict(method="textDocument/didChange", params=dict(
             textDocument=dict(uri=MAIN_URI, version=3), contentChanges=[{"text": MAIN}]))))
         self.assertNotEqual(STEPS, observe(frames))
+
+        frames = exchange()
+        frames[4][1]["params"]["contentChanges"] = [
+            dict(range=dict(start=dict(line=3, character=13), end=dict(line=3, character=25)), text="routeAnswer")
+        ]
+        self.assertEqual(STEPS, observe(frames))
 
         # The second edit uses the intermediate document's coordinates.
         frames = exchange()
@@ -145,7 +154,7 @@ class HlsRouteTest(unittest.TestCase):
         for _ in range(500):
             segment = "".join(rng.choices("a #%?+\\あ📁é\u0301", k=rng.randint(1, 32)))
             path = ROOT / segment / "Main.hs"
-            uri = path.as_uri()
+            uri = "file://" + quote(str(path))
             self.assertTrue(matches(uri, path), (seed, path))
             for wrong in [uri.replace("file://", "file://host"), uri.replace("file:", "https:"),
                           uri.replace("%25", "%2525"), uri + "?", uri + "#", uri.replace("%23", "#"),
