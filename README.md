@@ -62,6 +62,8 @@ ZIP 検査は `gradle.properties` の版とファイル名、アーカイブの�
 
 同じ CI の `ui` ジョブは Linux の Xvfb 上で Starter からビルドした ZIP を IDEA にインストールし、Driver で Haskell 設定画面を開き、サンプルの `Main.hs` を編集して読み戻し、IDE を停止します。`ui-<commit SHA>` の `build/test-results/testUi/TEST-HaskellUiTest.xml` に各段階の記録があります。Linux で再現するには `xvfb-run -a -s '-screen 0 1920x1080x24' ./gradlew --no-daemon --max-workers=2 testUi` を使います。この検査は HLS との通信や WSL・Dev Container 接続を対象に含みません。
 
+WSL と Dev Container で HLS の起動先、診断、定義移動を確認するには[経路別の試験手順](docs/hls-route.md)を参照してください。同じプロジェクトを使う Linux ローカルの自動試験は `python3 -B scripts/check_hls_route.py test` で実行できます。
+
 実 HLS を使った型ヒントと eval の試験は明示的に有効にします。Linux で Xvfb、GHC 9.10.3 と、それに対応する HLS 2.14.0.0 の wrapper を PATH に用意してください。テスト専用の中継スクリプトで新しいサーバの応答を待ち、表示が安定したことを確かめます。新しい一時プロジェクトで設定を個別に切り替え、信頼済みの固定例 `40 + 2` を評価して保存します。さらに、参照先を編集して利用側の行内型が更新されることを確認します。
 
 ```bash
