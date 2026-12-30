@@ -133,6 +133,21 @@ class HlsRouteTest(unittest.TestCase):
         ]
         self.assertEqual(STEPS, observe(frames))
 
+    def test_one_open_document_per_trial(self):
+        close = (True, dict(method="textDocument/didClose", params=dict(textDocument=dict(uri=MAIN_URI))))
+        reopen = (True, dict(method="textDocument/didOpen", params=dict(
+            textDocument=dict(uri=MAIN_URI, version=3, text=MAIN.replace("routeMissing", "routeAnswer")))))
+        other = (True, dict(method="textDocument/didClose", params=dict(textDocument=dict(uri=LIB_URI))))
+        frames = exchange()
+        frames[5][1]["params"]["version"] = 2
+        # Include the gap between the definition request and its response.
+        for gap in range(3, len(frames)):
+            for interruption in [[close], [reopen], [close, reopen]]:
+                trace = frames[:gap] + interruption + frames[gap:]
+                self.assertEqual(STEPS[:gap + 1], observe(trace), (gap, interruption))
+            self.assertEqual(STEPS, observe(frames[:gap] + [other] + frames[gap:]))
+        self.assertEqual(STEPS, observe(frames + [close]))
+
     def test_other_request_cannot_supply_the_response(self):
         for request, response in [(0, 1), (6, 7)]:
             frames = exchange()

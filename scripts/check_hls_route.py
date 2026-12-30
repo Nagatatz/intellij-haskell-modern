@@ -102,9 +102,14 @@ class Probe:
                 roots.append(params["rootUri"])
             if roots and all(matches(root, self.project) or matches(root, f"{self.project}/") for root in roots):
                 self.mark("root", ident)
-        elif client and method in ("textDocument/didOpen", "textDocument/didChange", "textDocument/definition"):
+        elif client and method in ("textDocument/didOpen", "textDocument/didClose",
+                                   "textDocument/didChange", "textDocument/definition"):
             doc = params["textDocument"]
             if not matches(doc.get("uri"), self.project / "Main.hs"):
+                return
+            # A new open can reuse an old version number. Never carry evidence across opens.
+            if self.version is not None and method in ("textDocument/didClose", "textDocument/didOpen"):
+                self.invalid = True
                 return
             if method == "textDocument/didOpen" and stage == "open" and doc.get("text") == MAIN:
                 self.version = doc["version"]
