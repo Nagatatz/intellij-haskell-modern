@@ -180,6 +180,8 @@ class HlsHintsUiTest {
                         }
                         expect(type, "reopened")
                         if (type == "Bool") {
+                            // Outlast the hover requests from reopening Use.hs (about 62 s); they would also see the change.
+                            Thread.sleep(75_000)
                             // Reload Lib.hs in its hidden tab. Use.hs stays visible, so no tab switch refreshes it.
                             Files.writeString(lib, "module Lib where\nanswer = (42 :: Int)\n$filler")
                             invokeAction("Synchronize")
